@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .env*
+!.env.example
 .claude/settings.local.json
 .claude/launch.json
 .claude/plans/
