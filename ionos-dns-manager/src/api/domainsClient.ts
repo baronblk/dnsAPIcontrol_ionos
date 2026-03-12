@@ -1,5 +1,6 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { useApiKeyStore } from '@/store/apiKeyStore'
+import { attachRetryInterceptor } from './retry'
 import type { ApiError } from '@/types/dns'
 
 export const DOMAINS_BASE_URL = '/api-domains'
@@ -24,6 +25,9 @@ domainsClient.interceptors.request.use(
   (error: unknown) => Promise.reject(error)
 )
 
+// Retry transient errors before normalizing
+attachRetryInterceptor(domainsClient)
+
 // Normalize errors into ApiError shape
 domainsClient.interceptors.response.use(
   (response) => response,
@@ -34,12 +38,18 @@ domainsClient.interceptors.response.use(
     }
 
     if (error.response) {
-      const data = error.response.data as Record<string, unknown>
+      const data = error.response?.data
+      const body =
+        typeof data === 'object' && data !== null
+          ? (data as Record<string, unknown>)
+          : {}
       apiError.message =
-        (data?.message as string) ??
-        (data?.error as string) ??
+        (typeof body.message === 'string' ? body.message : undefined) ??
+        (typeof body.error === 'string' ? body.error : undefined) ??
         `HTTP ${error.response.status}`
-      apiError.code = data?.code as string
+      if (typeof body.code === 'string') {
+        apiError.code = body.code
+      }
 
       if (error.response.status === 401) {
         apiError.message =
