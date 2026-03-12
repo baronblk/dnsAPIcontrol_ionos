@@ -155,9 +155,15 @@ export function useBulkDeleteRecords(zoneId: string) {
       toast.error(error.message ?? 'Failed to delete records')
     },
 
-    onSuccess: (_data, recordIds) => {
+    onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: zoneKeys.detail(zoneId) })
-      toast.success(`${recordIds.length} record(s) deleted`)
+      if (result.failed.length > 0) {
+        toast.warning(
+          `${result.succeeded.length} deleted, ${result.failed.length} failed`
+        )
+      } else {
+        toast.success(`${result.succeeded.length} record(s) deleted`)
+      }
     },
   })
 }
