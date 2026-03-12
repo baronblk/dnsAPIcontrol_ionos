@@ -1,7 +1,7 @@
 services:
   ionos-dns-manager:
-    build: .
+    image: ghcr.io/baronblk/dnsapicontrol_ionos:${IMAGE_TAG:-latest}
     container_name: ionos-dns-manager
     ports:
-      - "8080:80"
+      - "${PORT:-8080}:80"
     restart: unless-stopped
