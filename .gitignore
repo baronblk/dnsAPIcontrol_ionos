@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env*
+.claude/settings.local.json
+.claude/launch.json
+.claude/plans/
+.claude/todos/
+.claude/projects/
+.claude/memory/
+.DS_Store

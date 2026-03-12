@@ -1,0 +1,7 @@
+services:
+  ionos-dns-manager:
+    build: .
+    container_name: ionos-dns-manager
+    ports:
+      - "8080:80"
+    restart: unless-stopped
