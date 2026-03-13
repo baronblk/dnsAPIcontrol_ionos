@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode, KeyboardEvent } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useController } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { X, Copy, Check } from 'lucide-react'
 import { toast } from 'sonner'
@@ -43,8 +43,9 @@ export function DynDnsFormDialog({ mode, entry, trigger }: DynDnsFormDialogProps
     },
   })
 
-  const { register, handleSubmit, setValue, watch, formState: { errors } } = form
-  const domains = watch('domains')
+  const { handleSubmit, formState: { errors }, register } = form
+  const { field: domainsField } = useController({ name: 'domains', control: form.control })
+  const domains = domainsField.value
 
   const [domainInput, setDomainInput] = useState('')
 
@@ -55,16 +56,12 @@ export function DynDnsFormDialog({ mode, entry, trigger }: DynDnsFormDialogProps
       toast.error('Domain already added')
       return
     }
-    setValue('domains', [...domains, trimmed], { shouldValidate: true })
+    domainsField.onChange([...domains, trimmed])
     setDomainInput('')
   }
 
   const removeDomain = (domain: string) => {
-    setValue(
-      'domains',
-      domains.filter((d) => d !== domain),
-      { shouldValidate: true }
-    )
+    domainsField.onChange(domains.filter((d) => d !== domain))
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -74,18 +71,30 @@ export function DynDnsFormDialog({ mode, entry, trigger }: DynDnsFormDialogProps
     }
   }
 
-  const onSubmit = handleSubmit(async (values) => {
-    if (mode === 'create') {
-      const response = await createMutation.mutateAsync(values)
-      setCreatedUrl(response.updateUrl)
-    } else if (entry) {
-      await updateMutation.mutateAsync({
-        bulkId: entry.bulkId,
-        payload: values,
-      })
-      setOpen(false)
+  const onSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    // Auto-add pending domain input before submitting
+    const trimmed = domainInput.trim()
+    if (trimmed && !domains.includes(trimmed)) {
+      domainsField.onChange([...domains, trimmed])
+      setDomainInput('')
     }
-  })
+    // Use setTimeout to let React process the state update
+    setTimeout(() => {
+      void handleSubmit(async (values) => {
+        if (mode === 'create') {
+          const response = await createMutation.mutateAsync(values)
+          setCreatedUrl(response.updateUrl)
+        } else if (entry) {
+          await updateMutation.mutateAsync({
+            bulkId: entry.bulkId,
+            payload: values,
+          })
+          setOpen(false)
+        }
+      })()
+    }, 0)
+  }
 
   const handleClose = (isOpen: boolean) => {
     if (!isOpen) {
@@ -190,8 +199,6 @@ export function DynDnsFormDialog({ mode, entry, trigger }: DynDnsFormDialogProps
                     Add
                   </Button>
                 </div>
-                {/* Hidden input for react-hook-form registration */}
-                <input type="hidden" {...register('domains')} />
                 {errors.domains && (
                   <p className="text-xs text-destructive">{errors.domains.message}</p>
                 )}
