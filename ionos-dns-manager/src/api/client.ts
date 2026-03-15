@@ -1,5 +1,6 @@
 import axios, { type AxiosError } from 'axios'
 import { attachRetryInterceptor } from './retry'
+import { useApiKeyStore } from '@/store/apiKeyStore'
 import type { ApiError } from '@/types/dns'
 
 export const IONOS_BASE_URL = '/api'
@@ -17,9 +18,12 @@ export const apiClient = axios.create({
 // Retry transient errors before normalizing (must be registered before error normalizer)
 attachRetryInterceptor(apiClient)
 
-// Normalize errors into ApiError shape
+// Normalize errors into ApiError shape + auto-update global connection status
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    useApiKeyStore.getState().setConnectionStatus('connected')
+    return response
+  },
   (error: AxiosError) => {
     const apiError: ApiError = {
       status: error.response?.status ?? 0,
@@ -43,9 +47,11 @@ apiClient.interceptors.response.use(
       if (error.response.status === 401) {
         apiError.message =
           'Invalid API key. Please check your credentials in Settings.'
+        useApiKeyStore.getState().setConnectionStatus('disconnected')
       } else if (error.response.status === 403) {
         apiError.message =
           'Access forbidden. Your API key may lack required permissions.'
+        useApiKeyStore.getState().setConnectionStatus('disconnected')
       } else if (error.response.status === 404) {
         apiError.message = 'Resource not found.'
       } else if (error.response.status === 429) {

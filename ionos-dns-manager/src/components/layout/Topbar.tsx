@@ -10,7 +10,7 @@ interface TopbarProps {
 }
 
 export function Topbar({ onMobileMenuOpen }: TopbarProps) {
-  const { isConfigured } = useApiKeyStore()
+  const { connectionStatus } = useApiKeyStore()
   const { theme, toggleTheme } = useTheme()
 
   return (
@@ -23,11 +23,9 @@ export function Topbar({ onMobileMenuOpen }: TopbarProps) {
 
       <div className="flex-1" />
 
-      {isConfigured && (
-        <div className="hidden sm:block">
-          <ConnectionStatus compact />
-        </div>
-      )}
+      <div className="hidden sm:block">
+        <ConnectionStatus status={connectionStatus} compact />
+      </div>
 
       <Button
         variant="ghost"
