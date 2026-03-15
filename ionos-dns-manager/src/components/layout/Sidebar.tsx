@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from 'react-router-dom'
-import { Globe, Globe2, Radio, Settings, ChevronLeft, ChevronRight, Menu, X, ShieldCheck, UserCircle, LogOut } from 'lucide-react'
+import { Globe, Globe2, Radio, Settings, ChevronLeft, ChevronRight, Menu, X, ShieldCheck, UserCircle, LogOut, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/useAuth'
@@ -16,22 +16,25 @@ interface NavSection {
   items: NavItem[]
 }
 
-const navSections: NavSection[] = [
-  {
-    label: 'DNS',
-    items: [
-      { to: '/', label: 'DNS Zones', icon: Globe, end: true },
-      { to: '/dyndns', label: 'Dynamic DNS', icon: Radio },
-    ],
-  },
-  {
-    label: 'Verwaltung',
-    items: [
-      { to: '/domains', label: 'Domains', icon: Globe2 },
-      { to: '/certificates', label: 'SSL Certificates', icon: ShieldCheck },
-    ],
-  },
-]
+function buildNavSections(isAdmin: boolean): NavSection[] {
+  return [
+    {
+      label: 'DNS',
+      items: [
+        { to: '/', label: 'DNS Zones', icon: Globe, end: true },
+        { to: '/dyndns', label: 'Dynamic DNS', icon: Radio },
+      ],
+    },
+    {
+      label: 'Verwaltung',
+      items: [
+        { to: '/domains', label: 'Domains', icon: Globe2 },
+        { to: '/certificates', label: 'SSL Certificates', icon: ShieldCheck },
+        ...(isAdmin ? [{ to: '/users', label: 'Users', icon: Users }] : []),
+      ],
+    },
+  ]
+}
 
 const settingsItem: NavItem = { to: '/settings', label: 'Settings', icon: Settings }
 const profileItem: NavItem = { to: '/profile', label: 'Profile', icon: UserCircle }
@@ -68,6 +71,7 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: Side
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const handleNavClick = () => { if (mobileOpen) onMobileClose() }
+  const navSections = buildNavSections(user?.role === 'admin')
 
   const handleLogout = async () => {
     await logout()

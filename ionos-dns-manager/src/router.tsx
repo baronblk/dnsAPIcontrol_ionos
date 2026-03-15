@@ -7,6 +7,7 @@ import { Domains } from '@/pages/Domains'
 import { Certificates } from '@/pages/Certificates'
 import { Settings } from '@/pages/Settings'
 import { Profile } from '@/pages/Profile'
+import { Users } from '@/pages/Users'
 import { Login } from '@/pages/Login'
 import { Setup } from '@/pages/Setup'
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
@@ -35,6 +36,7 @@ export const router = createBrowserRouter([
       { path: 'certificates', element: <Certificates /> },
       { path: 'settings', element: <Settings /> },
       { path: 'profile', element: <Profile /> },
+      { path: 'users', element: <Users /> },
     ],
   },
   {
