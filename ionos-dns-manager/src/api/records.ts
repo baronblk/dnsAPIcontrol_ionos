@@ -32,7 +32,13 @@ export const recordsApi = {
   },
 
   deleteRecord: async (zoneId: string, recordId: string): Promise<void> => {
-    await apiClient.delete(`/zones/${zoneId}/records/${recordId}`)
+    try {
+      await apiClient.delete(`/zones/${zoneId}/records/${recordId}`)
+    } catch (err: unknown) {
+      // 404 means the record is already gone — treat as success (idempotent delete)
+      if (typeof err === 'object' && err !== null && (err as { status?: number }).status === 404) return
+      throw err
+    }
   },
 
   // No bulk delete endpoint — parallel requests with partial failure handling
@@ -42,7 +48,13 @@ export const recordsApi = {
   ): Promise<BulkDeleteResult> => {
     const results = await Promise.allSettled(
       recordIds.map((id) =>
-        apiClient.delete(`/zones/${zoneId}/records/${id}`).then(() => id)
+        apiClient.delete(`/zones/${zoneId}/records/${id}`)
+          .then(() => id)
+          .catch((err: unknown) => {
+            // 404 means the record is already gone — treat as success (idempotent delete)
+            if (typeof err === 'object' && err !== null && (err as { status?: number }).status === 404) return id
+            throw err
+          })
       )
     )
 
