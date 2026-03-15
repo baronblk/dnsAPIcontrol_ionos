@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import type { ReactNode, KeyboardEvent } from 'react'
 import { useForm, useController } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { X, Copy, Check } from 'lucide-react'
+import { X, Copy, Check, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { dyndnsSchema, type DynDnsFormValues } from '@/utils/validation'
 import { useCreateDynDns, useUpdateDynDns } from '@/hooks/useDynDns'
@@ -48,6 +48,7 @@ export function DynDnsFormDialog({ mode, entry, trigger }: DynDnsFormDialogProps
   const domains = domainsField.value
 
   const [domainInput, setDomainInput] = useState('')
+  const csvInputRef = useRef<HTMLInputElement>(null)
 
   const addDomain = () => {
     const trimmed = domainInput.trim()
@@ -62,6 +63,28 @@ export function DynDnsFormDialog({ mode, entry, trigger }: DynDnsFormDialogProps
 
   const removeDomain = (domain: string) => {
     domainsField.onChange(domains.filter((d) => d !== domain))
+  }
+
+  const importCsv = (file: File) => {
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      const text = e.target?.result as string
+      const parsed = text
+        .split(/[\r\n,]+/)
+        .map((d) => d.trim().toLowerCase())
+        .filter((d) => d.length > 0)
+      const current = new Set(domains)
+      const added = parsed.filter((d) => !current.has(d))
+      const dupes = parsed.length - added.length
+      if (added.length > 0) {
+        domainsField.onChange([...domains, ...added])
+        toast.success(`${added.length} domain${added.length > 1 ? 's' : ''} imported${dupes > 0 ? `, ${dupes} duplicate${dupes > 1 ? 's' : ''} skipped` : ''}`)
+      } else {
+        toast.error('No new domains found in CSV')
+      }
+      if (csvInputRef.current) csvInputRef.current.value = ''
+    }
+    reader.readAsText(file)
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -166,7 +189,27 @@ export function DynDnsFormDialog({ mode, entry, trigger }: DynDnsFormDialogProps
             <form onSubmit={onSubmit} className="space-y-4">
               {/* Domains */}
               <div className="space-y-1.5">
-                <Label>Domains</Label>
+                <div className="flex items-center justify-between">
+                  <Label>Domains</Label>
+                  <button
+                    type="button"
+                    className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
+                    onClick={() => csvInputRef.current?.click()}
+                  >
+                    <Upload className="h-3 w-3" />
+                    Import CSV
+                  </button>
+                  <input
+                    ref={csvInputRef}
+                    type="file"
+                    accept=".csv,.txt"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (file) importCsv(file)
+                    }}
+                  />
+                </div>
                 {domains.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 mb-1.5">
                     {domains.map((domain) => (
