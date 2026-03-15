@@ -32,7 +32,6 @@ export function Login() {
           <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
             <Globe className="h-6 w-6 text-primary" />
           </div>
-          <h1 className="text-2xl font-bold">IONOS DNS Manager</h1>
         </div>
 
         <Card>
