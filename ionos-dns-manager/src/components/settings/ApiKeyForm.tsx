@@ -1,13 +1,17 @@
 import { useState } from 'react'
 import { zonesApi } from '@/api/zones'
 import { ConnectionStatus } from './ConnectionStatus'
+import { useApiKeyStore } from '@/store/apiKeyStore'
 import { Button } from '@/components/ui/button'
 import type { ApiError } from '@/types/dns'
 
 type TestStatus = 'connected' | 'disconnected' | 'untested' | 'loading'
 
 export function ConnectionTest() {
-  const [testStatus, setTestStatus] = useState<TestStatus>('untested')
+  const { connectionStatus, setConnectionStatus } = useApiKeyStore()
+  const [testStatus, setTestStatus] = useState<TestStatus>(
+    connectionStatus === 'untested' ? 'untested' : connectionStatus
+  )
   const [testError, setTestError] = useState<string | null>(null)
 
   const onTest = async () => {
@@ -16,9 +20,11 @@ export function ConnectionTest() {
     try {
       await zonesApi.listZones()
       setTestStatus('connected')
+      setConnectionStatus('connected')
     } catch (err) {
       const e = err as ApiError
       setTestStatus('disconnected')
+      setConnectionStatus('disconnected')
       setTestError(e.message ?? 'Connection test failed')
     }
   }
