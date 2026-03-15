@@ -10,16 +10,25 @@ const ARGON2_OPTIONS = {
 
 export async function seedAdminIfNeeded(): Promise<void> {
   const { count } = db.prepare('SELECT COUNT(*) AS count FROM users').get() as { count: number }
+
+  // If at least one user exists, nothing to do
   if (count > 0) return
 
   const username = process.env.ADMIN_USERNAME?.trim()
   const password = process.env.ADMIN_PASSWORD
 
+  // No users and no credentials provided — hard stop.
+  // The app cannot run without at least one admin account.
   if (!username || !password) {
-    console.warn(
-      '[seed] No users exist. Set ADMIN_USERNAME and ADMIN_PASSWORD to create the initial admin account.',
+    throw new Error(
+      '[seed] No users exist and no initial admin credentials are configured.\n' +
+      '  Set ADMIN_USERNAME and ADMIN_PASSWORD in your .env file to create the first admin account.\n' +
+      '  Example: ADMIN_USERNAME=yourname  ADMIN_PASSWORD=<strong-password-min-12-chars>',
     )
-    return
+  }
+
+  if (username.length < 3) {
+    throw new Error('[seed] ADMIN_USERNAME must be at least 3 characters')
   }
 
   if (password.length < 12) {
@@ -32,5 +41,6 @@ export async function seedAdminIfNeeded(): Promise<void> {
     passwordHash,
     'admin',
   )
-  console.info(`[seed] Admin user '${username}' created.`)
+  console.info(`[seed] Initial admin user '${username.toLowerCase()}' created.`)
+  console.info('[seed] You can now remove ADMIN_USERNAME and ADMIN_PASSWORD from your environment.')
 }

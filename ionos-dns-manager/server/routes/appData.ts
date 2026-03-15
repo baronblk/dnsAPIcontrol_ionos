@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
 import fs from 'fs'
+import fsp from 'fs/promises'
 import path from 'path'
 
 const DATA_DIR = process.env.DATA_DIR ?? '/data'
@@ -40,7 +41,7 @@ appDataRouter.get('/:filename', requireAuth, (req, res) => {
 })
 
 // PUT /app-data/:filename
-appDataRouter.put('/:filename', requireAuth, (req, res) => {
+appDataRouter.put('/:filename', requireAuth, async (req, res) => {
   const filename = sanitizeFilename(req.params.filename)
   if (!filename) {
     res.status(400).json({ error: 'Invalid filename' })
@@ -57,26 +58,27 @@ appDataRouter.put('/:filename', requireAuth, (req, res) => {
   }
 
   const userDir = getUserDataDir(req.session.userId!)
-  if (!fs.existsSync(userDir)) {
-    fs.mkdirSync(userDir, { recursive: true })
-  }
-
-  fs.writeFileSync(path.join(userDir, filename), body, 'utf8')
+  await fsp.mkdir(userDir, { recursive: true })
+  await fsp.writeFile(path.join(userDir, filename), body, 'utf8')
   res.status(204).end()
 })
 
 // DELETE /app-data/:filename
-appDataRouter.delete('/:filename', requireAuth, (req, res) => {
+appDataRouter.delete('/:filename', requireAuth, async (req, res) => {
   const filename = sanitizeFilename(req.params.filename)
   if (!filename) {
     res.status(400).json({ error: 'Invalid filename' })
     return
   }
   const filePath = path.join(getUserDataDir(req.session.userId!), filename)
-  if (!fs.existsSync(filePath)) {
-    res.status(404).end()
-    return
+  try {
+    await fsp.unlink(filePath)
+    res.status(204).end()
+  } catch (err: unknown) {
+    if (typeof err === 'object' && err !== null && (err as NodeJS.ErrnoException).code === 'ENOENT') {
+      res.status(404).end()
+    } else {
+      res.status(500).json({ error: 'Failed to delete file' })
+    }
   }
-  fs.unlinkSync(filePath)
-  res.status(204).end()
 })

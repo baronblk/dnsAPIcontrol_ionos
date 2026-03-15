@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { hash, verify } from '@node-rs/argon2'
+import { rateLimit } from 'express-rate-limit'
 import { requireAuth } from '../middleware/requireAuth.js'
 import db from '../db/database.js'
 import { encrypt, decrypt } from '../lib/crypto.js'
@@ -11,6 +12,16 @@ const ARGON2_OPTIONS = {
   timeCost: 3,
   parallelism: 1,
 }
+
+// Rate-limit credential and password changes per authenticated user
+const profileWriteLimiter = rateLimit({
+  windowMs: 60 * 1000,  // 1-minute window
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => String(req.session.userId ?? req.ip ?? 'unknown'),
+  message: { error: 'Too many requests. Please try again later.' },
+})
 
 export const profileRouter = Router()
 
@@ -33,7 +44,7 @@ profileRouter.get('/', requireAuth, (req, res) => {
 })
 
 // PUT /profile/credentials
-profileRouter.put('/credentials', requireAuth, (req, res) => {
+profileRouter.put('/credentials', profileWriteLimiter, requireAuth, (req, res) => {
   const { prefix, secret } = req.body as { prefix?: unknown; secret?: unknown }
 
   if (typeof prefix !== 'string' || !prefix.trim()) {
@@ -44,8 +55,8 @@ profileRouter.put('/credentials', requireAuth, (req, res) => {
   const trimmedPrefix = prefix.trim()
 
   if (secret !== undefined && secret !== '') {
-    if (typeof secret !== 'string' || secret.trim().length < 8) {
-      res.status(400).json({ error: 'API key secret must be at least 8 characters' })
+    if (typeof secret !== 'string' || secret.trim().length < 16) {
+      res.status(400).json({ error: 'API key secret must be at least 16 characters' })
       return
     }
     const encrypted = encrypt(secret.trim())
@@ -70,7 +81,7 @@ profileRouter.put('/credentials', requireAuth, (req, res) => {
 })
 
 // PUT /profile/password
-profileRouter.put('/password', requireAuth, async (req, res) => {
+profileRouter.put('/password', profileWriteLimiter, requireAuth, async (req, res) => {
   const { currentPassword, newPassword } = req.body as { currentPassword?: unknown; newPassword?: unknown }
 
   if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {

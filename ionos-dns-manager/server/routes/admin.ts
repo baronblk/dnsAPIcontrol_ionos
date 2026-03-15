@@ -15,16 +15,23 @@ export const adminRouter = Router()
 
 // GET /admin/users
 adminRouter.get('/users', requireAdmin, (req, res) => {
+  // Compute hasCredentials in SQL — never load the encrypted secret into JS memory
+  type UserRow = Pick<User, 'id' | 'username' | 'role' | 'ionos_api_prefix' | 'created_at' | 'updated_at'> & { has_credentials: 0 | 1 }
   const users = db
-    .prepare('SELECT id, username, role, ionos_api_prefix, ionos_api_secret_enc, created_at, updated_at FROM users ORDER BY id')
-    .all() as Pick<User, 'id' | 'username' | 'role' | 'ionos_api_prefix' | 'ionos_api_secret_enc' | 'created_at' | 'updated_at'>[]
+    .prepare(`
+      SELECT id, username, role, ionos_api_prefix,
+             CASE WHEN ionos_api_secret_enc IS NOT NULL THEN 1 ELSE 0 END AS has_credentials,
+             created_at, updated_at
+      FROM users ORDER BY id
+    `)
+    .all() as UserRow[]
 
   res.json(users.map((u) => ({
     id: u.id,
     username: u.username,
     role: u.role,
     ionos_api_prefix: u.ionos_api_prefix ?? null,
-    hasCredentials: !!u.ionos_api_secret_enc,
+    hasCredentials: u.has_credentials === 1,
     created_at: u.created_at,
     updated_at: u.updated_at,
   })))
