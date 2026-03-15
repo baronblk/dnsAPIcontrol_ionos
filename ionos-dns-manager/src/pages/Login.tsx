@@ -33,7 +33,6 @@ export function Login() {
             <Globe className="h-6 w-6 text-primary" />
           </div>
           <h1 className="text-2xl font-bold">IONOS DNS Manager</h1>
-          <p className="text-sm text-muted-foreground">Sign in to manage your DNS zones</p>
         </div>
 
         <Card>
