@@ -11,6 +11,8 @@ services:
     volumes:
       # Persist nginx access and error logs across container restarts
       - nginx_logs:/var/log/nginx
+      # Persist app state (DynDNS entries, etc.) across container updates
+      - app_data:/var/lib/app-data
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost/health"]
       interval: 30s
@@ -25,4 +27,6 @@ services:
 
 volumes:
   nginx_logs:
+    driver: local
+  app_data:
     driver: local

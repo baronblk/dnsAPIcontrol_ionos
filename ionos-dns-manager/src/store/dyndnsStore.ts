@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { persist, createJSONStorage } from 'zustand/middleware'
+import { serverStorage } from '@/api/serverStorage'
 import type { DynDnsResponse } from '@/types/dns'
 
 interface DynDnsStore {
@@ -29,7 +30,10 @@ export const useDynDnsStore = create<DynDnsStore>()(
       clearAll: () => set({ entries: [] }),
     }),
     {
-      name: 'ionos-dyndns-entries',
+      name: 'dyndns-entries',
+      // Persisted server-side in the app_data Docker volume via nginx WebDAV.
+      // Survives container updates, restarts, and browser/device changes.
+      storage: createJSONStorage(() => serverStorage),
     }
   )
 )
