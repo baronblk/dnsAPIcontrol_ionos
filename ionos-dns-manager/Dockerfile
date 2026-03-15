@@ -17,8 +17,11 @@ RUN npm ci --omit=dev
 # Stage 3: Minimal production image
 FROM node:22-alpine
 
-# Create a non-root user — the app must not run as root
-RUN addgroup -g 1001 -S app && adduser -u 1001 -S app -G app
+# su-exec: lightweight helper to drop from root → app user in the entrypoint.
+# Create a non-root user that the app process will run as after the entrypoint.
+RUN apk add --no-cache su-exec \
+ && addgroup -g 1001 -S app \
+ && adduser -u 1001 -S app -G app
 
 WORKDIR /app
 COPY --from=prod-deps /app/node_modules ./node_modules
@@ -26,14 +29,15 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/dist-server ./dist-server
 COPY package.json ./
 
-# Pre-create /data with correct ownership so the volume is writable by the app user
-RUN mkdir -p /data && chown app:app /data
-
-USER app
+# Entrypoint fixes /data ownership at runtime (handles pre-existing root-owned volumes),
+# then drops to the unprivileged app user via su-exec before starting the server.
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh && mkdir -p /data
 
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD wget -qO- http://localhost:3000/health || exit 1
 
+ENTRYPOINT ["/entrypoint.sh"]
 CMD ["node", "dist-server/index.js"]
