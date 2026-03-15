@@ -1,5 +1,4 @@
-import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
-import { useApiKeyStore } from '@/store/apiKeyStore'
+import axios, { type AxiosError } from 'axios'
 import { attachRetryInterceptor } from './retry'
 import type { ApiError } from '@/types/dns'
 
@@ -13,17 +12,7 @@ export const apiClient = axios.create({
   timeout: 15000,
 })
 
-// Inject API key on every request
-apiClient.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    const authHeader = useApiKeyStore.getState().getAuthHeader()
-    if (authHeader) {
-      config.headers['X-API-Key'] = authHeader
-    }
-    return config
-  },
-  (error: unknown) => Promise.reject(error)
-)
+// X-API-Key is injected server-side by nginx via the IONOS_API_KEY environment variable
 
 // Retry transient errors before normalizing (must be registered before error normalizer)
 attachRetryInterceptor(apiClient)
