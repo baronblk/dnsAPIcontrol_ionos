@@ -8,12 +8,17 @@ import { Certificates } from '@/pages/Certificates'
 import { Settings } from '@/pages/Settings'
 import { Profile } from '@/pages/Profile'
 import { Login } from '@/pages/Login'
+import { Setup } from '@/pages/Setup'
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
 
 export const router = createBrowserRouter([
   {
     path: '/login',
     element: <Login />,
+  },
+  {
+    path: '/setup',
+    element: <Setup />,
   },
   {
     path: '/',

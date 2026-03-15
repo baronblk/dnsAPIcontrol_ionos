@@ -82,6 +82,12 @@ authRouter.post('/logout', (req, res) => {
 
 // GET /auth/me
 authRouter.get('/me', (req, res) => {
+  const { count } = db.prepare('SELECT COUNT(*) AS count FROM users').get() as { count: number }
+  if (count === 0) {
+    res.json({ setupRequired: true })
+    return
+  }
+
   if (!req.session.userId) {
     res.status(401).json({ error: 'Not authenticated' })
     return

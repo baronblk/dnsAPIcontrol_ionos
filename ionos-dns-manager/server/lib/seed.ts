@@ -22,14 +22,11 @@ export async function seedAdminIfNeeded(): Promise<void> {
   delete process.env.ADMIN_USERNAME
   delete process.env.ADMIN_PASSWORD
 
-  // No users and no credentials provided — hard stop.
-  // The app cannot run without at least one admin account.
+  // No users and no credentials provided — run in setup mode.
+  // The user will complete first-run setup via the web interface.
   if (!username || !password) {
-    throw new Error(
-      '[seed] No users exist and no initial admin credentials are configured.\n' +
-      '  Set ADMIN_USERNAME and ADMIN_PASSWORD in your .env file to create the first admin account.\n' +
-      '  Example: ADMIN_USERNAME=yourname  ADMIN_PASSWORD=<strong-password-min-12-chars>',
-    )
+    console.info('[seed] No initial admin credentials set. Complete setup at /setup via the web interface.')
+    return
   }
 
   if (username.length < 3) {

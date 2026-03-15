@@ -11,9 +11,6 @@ services:
       - SESSION_SECRET=${SESSION_SECRET}
       # Required: 32-byte key for encrypting IONOS secrets at rest — generate with: openssl rand -hex 32
       - ENCRYPTION_KEY=${ENCRYPTION_KEY}
-      # Required on first start only: creates the initial admin account
-      - ADMIN_USERNAME=${ADMIN_USERNAME}
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
       - DATA_DIR=/data
       # Set to true when behind an HTTPS-terminating reverse proxy (enables secure cookies + HSTS)
       #- TRUST_PROXY=true

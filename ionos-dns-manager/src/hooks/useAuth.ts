@@ -8,11 +8,14 @@ export interface AuthUser {
   role: 'admin' | 'user'
 }
 
-async function fetchMe(): Promise<AuthUser | null> {
+export type SetupState = { setupRequired: true }
+
+async function fetchMe(): Promise<AuthUser | SetupState | null> {
   const res = await fetch('/auth/me')
   if (res.status === 401) return null
   if (!res.ok) throw new Error('Failed to fetch user')
-  return res.json() as Promise<AuthUser>
+  const result = await res.json() as AuthUser | SetupState
+  return result
 }
 
 async function postLogin(credentials: { username: string; password: string }): Promise<AuthUser> {
@@ -32,15 +35,37 @@ async function postLogout(): Promise<void> {
   await fetch('/auth/logout', { method: 'POST' })
 }
 
+async function postSetup(credentials: { username: string; password: string }): Promise<AuthUser> {
+  const res = await fetch('/setup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(credentials),
+  })
+  if (!res.ok) {
+    const body = await res.json() as { error?: string }
+    throw new Error(body.error ?? 'Setup failed')
+  }
+  return res.json() as Promise<AuthUser>
+}
+
 export function useAuth() {
   const queryClient = useQueryClient()
 
-  const { data: user, isLoading } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['auth', 'me'],
     queryFn: fetchMe,
     staleTime: 5 * 60 * 1000,
     retry: false,
   })
+
+  const setupRequired =
+    data !== null &&
+    typeof data === 'object' &&
+    'setupRequired' in data &&
+    (data as SetupState).setupRequired === true
+
+  const user =
+    data !== null && !('setupRequired' in (data ?? {})) ? data as AuthUser : null
 
   // Rehydrate the DynDNS store once the user is confirmed authenticated.
   // Covers both initial page load with a live session and post-login navigation.
@@ -70,13 +95,24 @@ export function useAuth() {
     },
   })
 
+  const setupMutation = useMutation({
+    mutationFn: postSetup,
+    onSuccess: (data) => {
+      queryClient.setQueryData(['auth', 'me'], data)
+    },
+  })
+
   return {
-    user: user ?? null,
+    user,
     isLoading,
     isAuthenticated: !!user,
+    setupRequired,
     login: loginMutation.mutateAsync,
     logout: logoutMutation.mutateAsync,
     loginError: loginMutation.error?.message ?? null,
     isLoggingIn: loginMutation.isPending,
+    setup: setupMutation.mutateAsync,
+    isSettingUp: setupMutation.isPending,
+    setupError: setupMutation.error?.message ?? null,
   }
 }

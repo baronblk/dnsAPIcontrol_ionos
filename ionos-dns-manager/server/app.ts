@@ -6,6 +6,7 @@ import { rateLimit } from 'express-rate-limit'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import db from './db/database.js'
+import { setupRouter } from './routes/setup.js'
 import { authRouter } from './routes/auth.js'
 import { profileRouter } from './routes/profile.js'
 import { adminRouter } from './routes/admin.js'
@@ -211,6 +212,9 @@ export function createApp(): express.Application {
     // No Origin header (same-origin browser request, curl, server-to-server) — allow.
     next()
   })
+
+  // Setup wizard — must be before auth routes
+  app.use('/setup', setupRouter)
 
   // Auth + profile + admin routes
   app.use('/auth', authRouter)
