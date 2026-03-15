@@ -173,6 +173,17 @@ export function createApp(): express.Application {
     }),
   )
 
+  // Request logging
+  app.use((req, res, next) => {
+    const start = Date.now()
+    res.on('finish', () => {
+      const ms = Date.now() - start
+      const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info'
+      console[level](`[req] ${req.method} ${req.path} → ${res.statusCode} (${ms}ms)`)
+    })
+    next()
+  })
+
   // CSRF protection: validate Origin header for all state-changing requests.
   // SameSite=Strict cookies already block cross-site cookies; this is defense-in-depth.
   app.use((req, res, next) => {
