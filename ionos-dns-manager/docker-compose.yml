@@ -5,9 +5,9 @@ services:
     ports:
       - "${PORT:-8080}:80"
     restart: unless-stopped
-    environment:
-      # IONOS API key (prefix.secret) — injected server-side by nginx, never exposed to browser
-      IONOS_API_KEY: "${IONOS_API_KEY}"
+    env_file:
+      # Loads IONOS_API_KEY (and other vars) directly into the container at runtime
+      - .env
     volumes:
       # Persist nginx access and error logs across container restarts
       - nginx_logs:/var/log/nginx
