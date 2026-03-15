@@ -230,12 +230,12 @@ export function DynDnsFormDialog({ mode, entry, trigger }: DynDnsFormDialogProps
                     onClick={() => csvInputRef.current?.click()}
                   >
                     <Upload className="h-3 w-3" />
-                    Import CSV
+                    Import
                   </button>
                   <input
                     ref={csvInputRef}
                     type="file"
-                    accept=".csv,.txt,.json"
+                    accept=".csv,.txt,.json,application/json,text/plain,text/csv"
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0]
