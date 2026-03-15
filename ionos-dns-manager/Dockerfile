@@ -9,8 +9,10 @@ RUN npm run build
 # Stage 2: Serve
 FROM nginx:alpine
 COPY --from=build /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Store config as template — IONOS_API_KEY is substituted at container startup
+COPY nginx.conf /etc/nginx/nginx.conf.template
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
   CMD wget -qO- http://localhost/health || exit 1
-CMD ["nginx", "-g", "daemon off;"]
+# envsubst replaces only ${IONOS_API_KEY}, leaving all nginx $variables intact
+CMD ["/bin/sh", "-c", "envsubst '${IONOS_API_KEY}' < /etc/nginx/nginx.conf.template > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'"]
