@@ -31,9 +31,10 @@ export const useDynDnsStore = create<DynDnsStore>()(
     }),
     {
       name: 'dyndns-entries',
-      // Persisted server-side in the app_data Docker volume via nginx WebDAV.
-      // Survives container updates, restarts, and browser/device changes.
       storage: createJSONStorage(() => serverStorage),
+      // Do not hydrate on module load — the user may not be authenticated yet.
+      // useAuth triggers rehydrate() after login and clears the store on logout.
+      skipHydration: true,
     }
   )
 )

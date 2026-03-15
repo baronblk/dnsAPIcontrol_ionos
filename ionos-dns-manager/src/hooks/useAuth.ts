@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useDynDnsStore } from '@/store/dyndnsStore'
 
 export interface AuthUser {
   id: number
@@ -40,16 +42,27 @@ export function useAuth() {
     retry: false,
   })
 
+  // Rehydrate the DynDNS store as soon as we know the user is authenticated
+  // (covers both initial page load with a live session and post-login).
+  useEffect(() => {
+    if (user) void useDynDnsStore.persist.rehydrate()
+  }, [user])
+
   const loginMutation = useMutation({
     mutationFn: postLogin,
     onSuccess: (data) => {
       queryClient.setQueryData(['auth', 'me'], data)
+      // Load the DynDNS store from server now that we have an authenticated session.
+      void useDynDnsStore.persist.rehydrate()
     },
   })
 
   const logoutMutation = useMutation({
     mutationFn: postLogout,
     onSuccess: () => {
+      // Clear persisted DynDNS data from memory before wiping the query cache,
+      // so no stale entries from the previous user session remain in the store.
+      useDynDnsStore.getState().clearAll()
       queryClient.setQueryData(['auth', 'me'], null)
       queryClient.clear()
     },
