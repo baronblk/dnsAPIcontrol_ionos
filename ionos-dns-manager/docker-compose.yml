@@ -5,9 +5,10 @@ services:
     ports:
       - "${PORT:-8080}:80"
     restart: unless-stopped
-    env_file:
-      # Loads IONOS_API_KEY (and other vars) directly into the container at runtime
-      - .env
+    environment:
+      # Set IONOS_API_KEY via your container manager (Dockhand, Portainer, etc.)
+      # or in a .env file next to docker-compose.yml
+      - IONOS_API_KEY
     volumes:
       # Persist nginx access and error logs across container restarts
       - nginx_logs:/var/log/nginx
