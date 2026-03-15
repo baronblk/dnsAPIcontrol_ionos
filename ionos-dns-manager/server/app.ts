@@ -170,16 +170,19 @@ export function createApp(): express.Application {
       max: 300,
       standardHeaders: true,
       legacyHeaders: false,
+      // When not behind a trusted proxy, suppress the X-Forwarded-For validation
+      // warning — we intentionally fall back to socket IP for rate limiting.
+      validate: trustProxy ? true : { xForwardedForHeader: false },
     }),
   )
 
-  // Request logging
+  // Request logging — use originalUrl so paths are never shortened by sub-router mounting
   app.use((req, res, next) => {
     const start = Date.now()
     res.on('finish', () => {
       const ms = Date.now() - start
       const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info'
-      console[level](`[req] ${req.method} ${req.path} → ${res.statusCode} (${ms}ms)`)
+      console[level](`[req] ${req.method} ${req.originalUrl} → ${res.statusCode} (${ms}ms)`)
     })
     next()
   })
