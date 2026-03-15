@@ -1,0 +1,94 @@
+import { Router } from 'express'
+import { hash, verify } from '@node-rs/argon2'
+import { rateLimit } from 'express-rate-limit'
+import db from '../db/database.js'
+import type { User } from '../types.js'
+
+const ARGON2_OPTIONS = {
+  algorithm: 2 as const,  // argon2id
+  memoryCost: 65536,
+  timeCost: 3,
+  parallelism: 1,
+}
+
+// Strict rate limit on login: 10 attempts per 15 minutes per IP
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { error: 'Too many login attempts. Please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+})
+
+export const authRouter = Router()
+
+// POST /auth/login
+authRouter.post('/login', loginLimiter, async (req, res) => {
+  const { username, password } = req.body as { username?: unknown; password?: unknown }
+
+  if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password) {
+    res.status(400).json({ error: 'Username and password are required' })
+    return
+  }
+
+  const user = db
+    .prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE')
+    .get(username.trim()) as User | undefined
+
+  if (!user) {
+    // Constant-time response to prevent user enumeration
+    await hash('timing_dummy_to_prevent_enumeration', ARGON2_OPTIONS)
+    res.status(401).json({ error: 'Invalid credentials' })
+    return
+  }
+
+  const valid = await verify(user.password_hash, password)
+  if (!valid) {
+    res.status(401).json({ error: 'Invalid credentials' })
+    return
+  }
+
+  // Regenerate session ID to prevent session fixation attacks
+  req.session.regenerate((err) => {
+    if (err) {
+      res.status(500).json({ error: 'Session error' })
+      return
+    }
+    req.session.userId = user.id
+    req.session.username = user.username
+    req.session.role = user.role
+
+    req.session.save((saveErr) => {
+      if (saveErr) {
+        res.status(500).json({ error: 'Session save error' })
+        return
+      }
+      res.json({ id: user.id, username: user.username, role: user.role })
+    })
+  })
+})
+
+// POST /auth/logout
+authRouter.post('/logout', (req, res) => {
+  req.session.destroy((err) => {
+    if (err) {
+      res.status(500).json({ error: 'Logout failed' })
+      return
+    }
+    res.clearCookie('sid')
+    res.json({ ok: true })
+  })
+})
+
+// GET /auth/me
+authRouter.get('/me', (req, res) => {
+  if (!req.session.userId) {
+    res.status(401).json({ error: 'Not authenticated' })
+    return
+  }
+  res.json({
+    id: req.session.userId,
+    username: req.session.username,
+    role: req.session.role,
+  })
+})

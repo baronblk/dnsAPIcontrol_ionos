@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router-dom'
+import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { Layout } from '@/components/layout/Layout'
 import { Dashboard } from '@/pages/Dashboard'
 import { ZoneDetail } from '@/pages/ZoneDetail'
@@ -6,11 +6,22 @@ import { DynDns } from '@/pages/DynDns'
 import { Domains } from '@/pages/Domains'
 import { Certificates } from '@/pages/Certificates'
 import { Settings } from '@/pages/Settings'
+import { Profile } from '@/pages/Profile'
+import { Login } from '@/pages/Login'
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
 
 export const router = createBrowserRouter([
   {
+    path: '/login',
+    element: <Login />,
+  },
+  {
     path: '/',
-    element: <Layout />,
+    element: (
+      <ProtectedRoute>
+        <Layout />
+      </ProtectedRoute>
+    ),
     children: [
       { index: true, element: <Dashboard /> },
       { path: 'zones/:zoneId', element: <ZoneDetail /> },
@@ -18,6 +29,11 @@ export const router = createBrowserRouter([
       { path: 'domains', element: <Domains /> },
       { path: 'certificates', element: <Certificates /> },
       { path: 'settings', element: <Settings /> },
+      { path: 'profile', element: <Profile /> },
     ],
+  },
+  {
+    path: '*',
+    element: <Navigate to="/" replace />,
   },
 ])

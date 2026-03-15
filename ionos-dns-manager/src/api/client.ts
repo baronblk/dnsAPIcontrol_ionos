@@ -7,18 +7,12 @@ export const IONOS_BASE_URL = '/api'
 
 export const apiClient = axios.create({
   baseURL: IONOS_BASE_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  headers: { 'Content-Type': 'application/json' },
   timeout: 15000,
 })
 
-// X-API-Key is injected server-side by nginx via the IONOS_API_KEY environment variable
-
-// Retry transient errors before normalizing (must be registered before error normalizer)
 attachRetryInterceptor(apiClient)
 
-// Normalize errors into ApiError shape + auto-update global connection status
 apiClient.interceptors.response.use(
   (response) => {
     useApiKeyStore.getState().setConnectionStatus('connected')
@@ -31,40 +25,47 @@ apiClient.interceptors.response.use(
     }
 
     if (error.response) {
-      const data = error.response?.data
-      const body =
-        typeof data === 'object' && data !== null
-          ? (data as Record<string, unknown>)
-          : {}
+      // Session expired — our backend sets X-Auth-Required on its own 401 responses.
+      // A proxied IONOS 401 will not carry this header.
+      if (
+        error.response.status === 401 &&
+        error.response.headers['x-auth-required'] === 'true'
+      ) {
+        window.location.href = '/login'
+        return Promise.reject(apiError)
+      }
+
+      const data = error.response.data
+      const body = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {}
       apiError.message =
         (typeof body.message === 'string' ? body.message : undefined) ??
         (typeof body.error === 'string' ? body.error : undefined) ??
         `HTTP ${error.response.status}`
-      if (typeof body.code === 'string') {
-        apiError.code = body.code
-      }
+      if (typeof body.code === 'string') apiError.code = body.code
 
       if (error.response.status === 401) {
-        apiError.message =
-          'Invalid API key. Please check your credentials in Settings.'
+        apiError.message = 'Invalid API key. Please check your credentials in Profile.'
+        useApiKeyStore.getState().setConnectionStatus('disconnected')
+      } else if (
+        error.response.status === 400 &&
+        typeof body.error === 'string' &&
+        body.error.includes('credentials not configured')
+      ) {
+        apiError.message = 'IONOS API credentials not configured. Please add them in your Profile.'
         useApiKeyStore.getState().setConnectionStatus('disconnected')
       } else if (error.response.status === 403) {
-        apiError.message =
-          'Access forbidden. Your API key may lack required permissions.'
+        apiError.message = 'Access forbidden. Your API key may lack required permissions.'
         useApiKeyStore.getState().setConnectionStatus('disconnected')
       } else if (error.response.status === 404) {
         apiError.message = 'Resource not found.'
       } else if (error.response.status === 429) {
         apiError.message = 'Rate limit exceeded. Please wait before retrying.'
       }
-    } else if (
-      error.code === 'ERR_NETWORK' ||
-      error.code === 'ECONNABORTED'
-    ) {
+    } else if (error.code === 'ERR_NETWORK' || error.code === 'ECONNABORTED') {
       apiError.message = 'Network error. Check your internet connection.'
       apiError.status = 0
     }
 
     return Promise.reject(apiError)
-  }
+  },
 )

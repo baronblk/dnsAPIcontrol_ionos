@@ -3,22 +3,27 @@ services:
     image: ghcr.io/baronblk/dnsapicontrol_ionos:${IMAGE_TAG:-latest}
     container_name: ionos-dns-manager
     ports:
-      - "${PORT:-8080}:80"
+      - "${PORT:-8080}:3000"
     restart: unless-stopped
     environment:
-      # Value is read from the env file (Dockhand/Portainer) or .env file
-      - IONOS_API_KEY=${IONOS_API_KEY}
+      - NODE_ENV=production
+      # Required: sign session cookies — generate with: openssl rand -hex 32
+      - SESSION_SECRET=${SESSION_SECRET}
+      # Required: 32-byte key for encrypting IONOS secrets at rest — generate with: openssl rand -hex 32
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
+      # Required on first start only: creates the initial admin account
+      - ADMIN_USERNAME=${ADMIN_USERNAME}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - DATA_DIR=/data
     volumes:
-      # Persist nginx access and error logs across container restarts
-      - nginx_logs:/var/log/nginx
-      # Persist app state (DynDNS entries, etc.) across container updates
-      - app_data:/var/lib/app-data
+      # Persists SQLite database and per-user app data across container updates
+      - app_data:/data
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
       interval: 30s
-      timeout: 3s
+      timeout: 5s
       retries: 3
-      start_period: 5s
+      start_period: 15s
     logging:
       driver: json-file
       options:
@@ -26,7 +31,5 @@ services:
         max-file: "3"
 
 volumes:
-  nginx_logs:
-    driver: local
   app_data:
     driver: local

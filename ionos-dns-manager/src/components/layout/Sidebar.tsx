@@ -1,7 +1,8 @@
-import { NavLink } from 'react-router-dom'
-import { Globe, Globe2, Radio, Settings, ChevronLeft, ChevronRight, Menu, X, ShieldCheck } from 'lucide-react'
+import { NavLink, useNavigate } from 'react-router-dom'
+import { Globe, Globe2, Radio, Settings, ChevronLeft, ChevronRight, Menu, X, ShieldCheck, UserCircle, LogOut } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/hooks/useAuth'
 
 interface NavItem {
   to: string
@@ -33,6 +34,7 @@ const navSections: NavSection[] = [
 ]
 
 const settingsItem: NavItem = { to: '/settings', label: 'Settings', icon: Settings }
+const profileItem: NavItem = { to: '/profile', label: 'Profile', icon: UserCircle }
 
 interface SidebarProps {
   collapsed: boolean
@@ -51,7 +53,7 @@ function NavLinkItem({ item, collapsed, onClick }: { item: NavItem; collapsed: b
           'flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors',
           'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
           isActive && 'bg-sidebar-accent text-sidebar-accent-foreground font-semibold',
-          collapsed && 'justify-center px-2'
+          collapsed && 'justify-center px-2',
         )
       }
       onClick={onClick}
@@ -63,28 +65,29 @@ function NavLinkItem({ item, collapsed, onClick }: { item: NavItem; collapsed: b
 }
 
 export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: SidebarProps) {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
   const handleNavClick = () => { if (mobileOpen) onMobileClose() }
+
+  const handleLogout = async () => {
+    await logout()
+    navigate('/login', { replace: true })
+  }
 
   return (
     <>
-      {/* Mobile overlay */}
       {mobileOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 md:hidden"
-          onClick={onMobileClose}
-        />
+        <div className="fixed inset-0 z-40 bg-black/50 md:hidden" onClick={onMobileClose} />
       )}
 
-      {/* Sidebar */}
       <aside
         className={cn(
           'fixed top-0 left-0 z-50 h-full bg-sidebar border-r border-sidebar-border flex flex-col transition-all duration-300',
           'md:static md:z-auto',
           collapsed ? 'w-16' : 'w-64',
-          mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+          mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
         )}
       >
-        {/* Header */}
         <div className={cn('flex items-center h-14 px-3 border-b border-sidebar-border', collapsed ? 'justify-center' : 'justify-between')}>
           {!collapsed && (
             <span className="font-semibold text-sidebar-foreground text-sm truncate">
@@ -92,32 +95,15 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: Side
             </span>
           )}
           <div className="flex items-center gap-1">
-            {/* Mobile close */}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 md:hidden text-sidebar-foreground hover:bg-sidebar-accent"
-              onClick={onMobileClose}
-            >
+            <Button variant="ghost" size="icon" className="h-8 w-8 md:hidden text-sidebar-foreground hover:bg-sidebar-accent" onClick={onMobileClose}>
               <X className="h-4 w-4" />
             </Button>
-            {/* Desktop collapse */}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 hidden md:flex text-sidebar-foreground hover:bg-sidebar-accent"
-              onClick={onToggle}
-            >
-              {collapsed ? (
-                <ChevronRight className="h-4 w-4" />
-              ) : (
-                <ChevronLeft className="h-4 w-4" />
-              )}
+            <Button variant="ghost" size="icon" className="h-8 w-8 hidden md:flex text-sidebar-foreground hover:bg-sidebar-accent" onClick={onToggle}>
+              {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
             </Button>
           </div>
         </div>
 
-        {/* Nav sections */}
         <nav className="flex-1 p-2 space-y-4">
           {navSections.map((section) => (
             <div key={section.label}>
@@ -128,21 +114,41 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: Side
               )}
               <div className={cn('space-y-0.5', !collapsed && 'mt-1')}>
                 {section.items.map((item) => (
-                  <NavLinkItem
-                    key={item.to}
-                    item={item}
-                    collapsed={collapsed}
-                    onClick={handleNavClick}
-                  />
+                  <NavLinkItem key={item.to} item={item} collapsed={collapsed} onClick={handleNavClick} />
                 ))}
               </div>
             </div>
           ))}
         </nav>
 
-        {/* Settings at bottom */}
-        <div className="p-2 border-t border-sidebar-border">
+        <div className="p-2 border-t border-sidebar-border space-y-0.5">
+          <NavLinkItem item={profileItem} collapsed={collapsed} onClick={handleNavClick} />
           <NavLinkItem item={settingsItem} collapsed={collapsed} onClick={handleNavClick} />
+
+          {!collapsed && user && (
+            <div className="flex items-center justify-between px-3 py-1.5 mt-0.5">
+              <span className="text-xs text-sidebar-foreground/60 truncate">{user.username}</span>
+              <button
+                type="button"
+                onClick={() => { void handleLogout() }}
+                className="text-sidebar-foreground/60 hover:text-sidebar-foreground transition-colors"
+                title="Sign out"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          {collapsed && (
+            <button
+              type="button"
+              onClick={() => { void handleLogout() }}
+              className="flex w-full items-center justify-center px-2 py-2 rounded-md text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors"
+              title="Sign out"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </aside>
     </>
@@ -151,12 +157,7 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: Side
 
 export function SidebarToggleButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className="h-8 w-8 md:hidden"
-      onClick={onClick}
-    >
+    <Button variant="ghost" size="icon" className="h-8 w-8 md:hidden" onClick={onClick}>
       <Menu className="h-4 w-4" />
     </Button>
   )

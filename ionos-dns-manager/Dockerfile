@@ -1,18 +1,30 @@
-# Stage 1: Build
-FROM node:22-alpine AS build
+# Stage 1: Build frontend + compile server TypeScript
+FROM node:22-alpine AS builder
+RUN apk add --no-cache python3 make g++
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN npm run build
 
-# Stage 2: Serve
-FROM nginx:alpine
-COPY --from=build /app/dist /usr/share/nginx/html
-# Store config as template — IONOS_API_KEY is substituted at container startup
-COPY nginx.conf /etc/nginx/nginx.conf.template
-EXPOSE 80
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget -qO- http://localhost/health || exit 1
-# envsubst replaces only ${IONOS_API_KEY}, leaving all nginx $variables intact
-CMD ["/bin/sh", "-c", "mkdir -p /var/lib/app-data && chown nginx:nginx /var/lib/app-data && envsubst '${IONOS_API_KEY}' < /etc/nginx/nginx.conf.template > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'"]
+# Stage 2: Install production dependencies only (native addons compiled for target)
+FROM node:22-alpine AS prod-deps
+RUN apk add --no-cache python3 make g++
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+
+# Stage 3: Minimal production image
+FROM node:22-alpine
+WORKDIR /app
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/dist-server ./dist-server
+COPY package.json ./
+
+EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://localhost:3000/health || exit 1
+
+CMD ["node", "dist-server/index.js"]

@@ -1,159 +1,89 @@
 # IONOS DNS Manager
 
-A self-hosted web app for managing DNS zones, domains, Dynamic DNS, and SSL certificates via the IONOS Hosting APIs.
-
-Built with React 19, Vite 8, TypeScript, Tailwind CSS v4, shadcn/ui, and TanStack Query/Table.
-
----
+A self-hosted web application for managing DNS zones, Dynamic DNS, domains, and SSL certificates via the IONOS Hosting APIs.
 
 ## Features
 
-- **DNS Zone Management** -- list, search, sort zones; create, edit, delete records with type-aware validation
-- **Bulk Operations** -- select multiple records and delete them at once
-- **Quick Add** -- create A records (subdomain to IPv4) in two clicks
-- **Domain Management** -- view domain details, WHOIS privacy, auth codes, DNSSEC, domain protection toggles
-- **Domain Transfers** -- retry/cancel incoming transfers, resend FOA for outgoing transfers
-- **Dynamic DNS** -- create, edit, delete DynDNS entries with update URLs
-- **SSL Certificates** -- list, create, unassign certificates; domain validation (DCV) workflow; quota overview
-- **Email Verification** -- resend domain verification emails
-- **Data Quality** -- Nominet validation for .uk domains
-- **Ownership Certificates** -- download as PDF
-- **Dark / Light Mode** -- toggle with system preference support
-- **Connection Test** -- verify your API key directly in settings
-- **Action Tooltips** -- all buttons and actions have descriptive tooltips
+- DNS zone and record management
+- Dynamic DNS (DynDNS) with update URL generation and CSV bulk import
+- Domain management (nameservers, DNSSEC, privacy, transfers)
+- SSL certificate management
+- Multi-user support with per-user IONOS API credentials
+- Credentials stored encrypted at rest (AES-256-GCM)
+- Session-based authentication with Argon2id password hashing
 
----
+## Deployment
 
-## Quick Start with Docker
+### Prerequisites
+
+Generate two secrets before starting:
 
 ```bash
-docker run -d -p 8080:80 ghcr.io/baronblk/dnsapicontrol_ionos:latest
+# Session signing secret
+openssl rand -hex 32
+
+# Encryption key for IONOS API secrets at rest
+openssl rand -hex 32
 ```
 
-Open [http://localhost:8080](http://localhost:8080) and go to **Settings** to enter your IONOS API key.
+### docker-compose
 
-### Docker Compose
+Copy `.env.example` to `.env` and fill in all required values:
+
+```env
+IMAGE_TAG=latest
+PORT=8080
+SESSION_SECRET=<output of openssl rand -hex 32>
+ENCRYPTION_KEY=<output of openssl rand -hex 32>
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=<strong password, min 12 chars>
+```
+
+Then start the container:
 
 ```bash
 docker compose up -d
 ```
 
----
+On first start, the admin account is created from `ADMIN_USERNAME` / `ADMIN_PASSWORD`. After logging in, **change your password immediately** in your profile, then remove `ADMIN_USERNAME` and `ADMIN_PASSWORD` from your environment configuration.
 
-## Development Setup
+### Data persistence
 
-### Requirements
+All data (user accounts, encrypted credentials, DynDNS entries) is stored in the `app_data` Docker volume at `/data/app.db`. This volume persists across container updates and restarts.
 
-- **Node.js** 22 or later
-- An **IONOS API Key** from [developer.hosting.ionos.de/keys](https://developer.hosting.ionos.de/keys)
+### Adding users
 
-### Install & Run
+Log in as admin, then navigate to your profile to create additional users (admin role required via the API at `/admin/users`).
+
+## Development
 
 ```bash
 cd ionos-dns-manager
 npm install
+# Terminal 1: frontend dev server
 npm run dev
+# Terminal 2: backend server
+npm run server:dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) and navigate to **Settings** to enter your API key.
+The Vite dev server proxies all API requests to the backend at `http://localhost:3000`.
 
-> The dev server uses Vite proxies to forward API requests -- no CORS issues during development.
+## Security
 
----
+- Passwords: Argon2id (memoryCost=64MB, timeCost=3)
+- IONOS API secrets: AES-256-GCM, encrypted at rest with `ENCRYPTION_KEY`
+- Sessions: HTTPOnly, SameSite=Strict cookies, server-side SQLite store
+- Session fixation prevention: session regenerated on login
+- CSRF: Origin header validation for all state-changing requests
+- No self-registration: accounts are created by admins only
+- IONOS secrets are never returned to the browser in any response
 
-## Getting an IONOS API Key
+## API Proxy
 
-1. Log in at [developer.hosting.ionos.de/keys](https://developer.hosting.ionos.de/keys)
-2. Click **Generate API Key**
-3. Copy the **Prefix** and **Secret** separately
-4. In the app, go to **Settings**, enter both fields, click **Save Credentials**
-5. Click **Test Connection** to verify
+The backend proxies requests to the IONOS API using the authenticated user's credentials:
 
-The API key is stored in your browser's `localStorage`. Do not use this app on shared or public devices.
-
----
-
-## Building for Production
-
-```bash
-cd ionos-dns-manager
-npm run build
-```
-
-Output is in `dist/`. The Docker image uses nginx to serve the SPA and proxy API calls to IONOS.
-
-### Build Docker Image Locally
-
-```bash
-cd ionos-dns-manager
-docker build -t ionos-dns-manager .
-docker run -d -p 8080:80 ionos-dns-manager
-```
-
----
-
-## Architecture
-
-```
-Browser  -->  nginx (port 80)
-                |-- /            --> static SPA files (dist/)
-                |-- /api/*       --> https://api.hosting.ionos.com/dns/v1/*
-                |-- /api-domains/* --> https://api.hosting.ionos.com/domains/v1/*
-                |-- /api-ssl/*   --> https://api.hosting.ionos.com/ssl/*
-```
-
-All API calls are proxied through nginx. The IONOS API key is stored client-side in `localStorage` and sent via the `X-API-Key` header on every request.
-
----
-
-## IONOS APIs Integrated
-
-| API | Base URL | Features |
-|-----|----------|----------|
-| DNS | `/dns/v1` | Zones, Records, DynDNS |
-| Domains | `/domains/v1` | Domain details, statuses, privacy, auth codes, nameservers, DNSSEC, TLD features, transfers, email verification, data quality, preregistrations, ownership |
-| SSL | `/ssl/v1` | Certificates, quota, DCV actions |
-
----
-
-## Supported DNS Record Types
-
-| Type | Description |
-|------|-------------|
-| A | IPv4 address mapping |
-| AAAA | IPv6 address mapping |
-| CNAME | Canonical name alias |
-| MX | Mail server |
-| TXT | Text record (SPF, DKIM, etc.) |
-| NS | Name server delegation |
-| SOA | Start of authority |
-| SRV | Service location |
-| CAA | Certification authority authorization |
-| TLSA | TLS authentication |
-
----
-
-## Tech Stack
-
-| Library | Version | Purpose |
-|---------|---------|---------|
-| React | 19 | UI framework |
-| Vite | 8 | Build tool |
-| TypeScript | 5.9 | Type safety |
-| Tailwind CSS | 4 | Styling |
-| shadcn/ui | 4 | Component library (base-ui) |
-| TanStack Query | 5 | API state and caching |
-| TanStack Table | 8 | Records table |
-| Axios | 1 | HTTP client |
-| Zustand | 5 | Client-side state (API key) |
-| React Hook Form | 7 | Form management |
-| Zod | 4 | Schema validation |
-| Sonner | 2 | Toast notifications |
-| Lucide React | latest | Icons |
-| nginx | alpine | Production server and API proxy |
-
----
-
-## License
-
-MIT
+| Frontend path | IONOS API |
+|---|---|
+| `/api/*` | `https://api.hosting.ionos.com/dns/v1/*` |
+| `/api-domains/*` | `https://api.hosting.ionos.com/domains/v1/*` |
+| `/api-ssl/*` | `https://api.hosting.ionos.com/ssl/*` |

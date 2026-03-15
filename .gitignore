@@ -1,11 +1,48 @@
+# Dependencies
 node_modules/
+
+# Build output
 dist/
-.env*
+dist-server/
+dist-ssr/
+
+# Environment files — never commit real secrets
+.env
+.env.*
 !.env.example
+
+# Database and application data
+*.db
+*.db-shm
+*.db-wal
+data/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# macOS metadata
+.DS_Store
+._*
+**/.DS_Store
+**/._*
+
+# Editor directories
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Claude Code internal files
 .claude/settings.local.json
 .claude/launch.json
 .claude/plans/
 .claude/todos/
 .claude/projects/
 .claude/memory/
-.DS_Store
+CLAUDE.md

@@ -1,6 +1,6 @@
-import { KeyRound, ExternalLink, ShieldCheck, Server } from 'lucide-react'
+import { Server, UserCircle } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { ConnectionTest } from '@/components/settings/ApiKeyForm'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 export function Settings() {
@@ -9,18 +9,9 @@ export function Settings() {
       <div>
         <h1 className="text-2xl font-bold">Settings</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Connection and API configuration
+          API connection and application configuration
         </p>
       </div>
-
-      <Alert>
-        <ShieldCheck className="h-4 w-4" />
-        <AlertTitle>Credentials secured server-side</AlertTitle>
-        <AlertDescription>
-          The IONOS API key is stored in the <code className="font-mono text-xs bg-muted px-1 rounded">IONOS_API_KEY</code> environment
-          variable and injected by nginx. It is never transmitted to or stored in your browser.
-        </AlertDescription>
-      </Alert>
 
       <Card>
         <CardHeader>
@@ -29,7 +20,7 @@ export function Settings() {
             API Connection
           </CardTitle>
           <CardDescription>
-            Verify that the server-side API key is valid and the IONOS API is reachable.
+            Verify that your IONOS API credentials are valid and the API is reachable.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -40,29 +31,20 @@ export function Settings() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <KeyRound className="h-5 w-5" />
-            Get an API Key
+            <UserCircle className="h-5 w-5" />
+            IONOS API Credentials
           </CardTitle>
           <CardDescription>
-            Create or rotate your IONOS API key at the IONOS developer portal.
+            Your API key prefix and secret are managed in your profile.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <a
-            href="https://developer.hosting.ionos.de/keys"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
+          <Link
+            to="/profile"
+            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground"
           >
-            developer.hosting.ionos.de/keys
-            <ExternalLink className="h-3 w-3" />
-          </a>
-          <ol className="mt-4 space-y-2 text-sm text-muted-foreground list-decimal list-inside">
-            <li>Log in with your IONOS account</li>
-            <li>Click "Generate API Key"</li>
-            <li>Copy the full key (<strong>prefix.secret</strong>)</li>
-            <li>Set it as <code className="font-mono text-xs bg-muted px-1 rounded">IONOS_API_KEY</code> in your <code className="font-mono text-xs bg-muted px-1 rounded">.env</code> file and restart the container</li>
-          </ol>
+            Go to Profile
+          </Link>
         </CardContent>
       </Card>
     </div>
