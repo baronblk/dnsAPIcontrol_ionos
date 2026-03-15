@@ -16,11 +16,20 @@ RUN npm ci --omit=dev
 
 # Stage 3: Minimal production image
 FROM node:22-alpine
+
+# Create a non-root user — the app must not run as root
+RUN addgroup -g 1001 -S app && adduser -u 1001 -S app -G app
+
 WORKDIR /app
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/dist-server ./dist-server
 COPY package.json ./
+
+# Pre-create /data with correct ownership so the volume is writable by the app user
+RUN mkdir -p /data && chown app:app /data
+
+USER app
 
 EXPOSE 3000
 

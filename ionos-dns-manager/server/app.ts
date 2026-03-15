@@ -187,28 +187,27 @@ export function createApp(): express.Application {
     next()
   })
 
-  // CSRF protection: validate Origin header for all state-changing requests.
-  // SameSite=Strict cookies already block cross-site cookies; this is defense-in-depth.
+  // CORS: this app is a same-origin SPA — deny all cross-origin requests explicitly.
+  // Browsers include an Origin header on all cross-origin requests; block them here.
   app.use((req, res, next) => {
-    const method = req.method.toUpperCase()
-    if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
-      const origin = req.headers.origin
-      const host = req.headers.host
-      if (origin && host) {
-        try {
-          const originHost = new URL(origin).host
-          if (originHost !== host) {
-            res.status(403).json({ error: 'CSRF check failed' })
-            return
-          }
-        } catch {
-          res.status(403).json({ error: 'Invalid Origin header' })
-          return
-        }
+    const origin = req.headers.origin
+    const host = req.headers.host
+
+    if (origin && host) {
+      let originHost: string
+      try {
+        originHost = new URL(origin).host
+      } catch {
+        res.status(403).json({ error: 'Invalid Origin header' })
+        return
       }
-      // No Origin header (e.g., server-to-server, curl) — allow for API flexibility.
-      // The session cookie guard is the primary protection in that case.
+      if (originHost !== host) {
+        // Cross-origin request — block regardless of method
+        res.status(403).json({ error: 'Cross-origin requests are not allowed' })
+        return
+      }
     }
+    // No Origin header (same-origin browser request, curl, server-to-server) — allow.
     next()
   })
 

@@ -26,6 +26,12 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+    # Drop all Linux capabilities — the app only needs network I/O on a high port
+    cap_drop:
+      - ALL
+    # Prevent privilege escalation via setuid/setgid binaries
+    security_opt:
+      - no-new-privileges:true
     logging:
       driver: json-file
       options:
