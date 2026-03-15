@@ -26,9 +26,13 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
-    # Drop all Linux capabilities — the app only needs network I/O on a high port
+    # Drop all Linux capabilities, then re-add only what is required:
+    # CAP_CHOWN is needed by entrypoint.sh to fix /data ownership on pre-existing volumes.
+    # After su-exec drops to the app user (uid 1001), no capabilities remain in effect.
     cap_drop:
       - ALL
+    cap_add:
+      - CHOWN
     # Prevent privilege escalation via setuid/setgid binaries
     security_opt:
       - no-new-privileges:true

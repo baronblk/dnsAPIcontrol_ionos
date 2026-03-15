@@ -17,6 +17,11 @@ export async function seedAdminIfNeeded(): Promise<void> {
   const username = process.env.ADMIN_USERNAME?.trim()
   const password = process.env.ADMIN_PASSWORD
 
+  // Remove credentials from the environment immediately — prevents exposure via
+  // in-process info-leak vulnerabilities or accidental logging after this point.
+  delete process.env.ADMIN_USERNAME
+  delete process.env.ADMIN_PASSWORD
+
   // No users and no credentials provided — hard stop.
   // The app cannot run without at least one admin account.
   if (!username || !password) {

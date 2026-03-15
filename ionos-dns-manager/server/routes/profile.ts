@@ -16,7 +16,7 @@ const ARGON2_OPTIONS = {
 // Rate-limit credential and password changes per authenticated user
 const profileWriteLimiter = rateLimit({
   windowMs: 60 * 1000,  // 1-minute window
-  max: 10,
+  max: 3,  // credential/password changes should happen rarely
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => String(req.session.userId ?? req.ip ?? 'unknown'),
