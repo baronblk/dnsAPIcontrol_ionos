@@ -74,6 +74,10 @@ adminRouter.post('/users', requireAdmin, async (req, res) => {
 // PUT /admin/users/:id/role
 adminRouter.put('/users/:id/role', requireAdmin, (req, res) => {
   const id = parseInt(req.params.id, 10)
+  if (isNaN(id)) {
+    res.status(400).json({ error: 'Invalid user ID' })
+    return
+  }
   const { role } = req.body as { role?: unknown }
 
   if (role !== 'admin' && role !== 'user') {
@@ -93,6 +97,10 @@ adminRouter.put('/users/:id/role', requireAdmin, (req, res) => {
 // DELETE /admin/users/:id
 adminRouter.delete('/users/:id', requireAdmin, (req, res) => {
   const id = parseInt(req.params.id, 10)
+  if (isNaN(id)) {
+    res.status(400).json({ error: 'Invalid user ID' })
+    return
+  }
 
   if (id === req.session.userId) {
     res.status(400).json({ error: 'Cannot delete your own account' })

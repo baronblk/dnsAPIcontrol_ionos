@@ -68,6 +68,11 @@ export function DynDnsFormDialog({ mode, entry, trigger }: DynDnsFormDialogProps
   }
 
   const importCsv = (file: File) => {
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('File too large (max 5 MB)')
+      if (csvInputRef.current) csvInputRef.current.value = ''
+      return
+    }
     const reader = new FileReader()
     reader.onload = (e) => {
       const text = e.target?.result as string

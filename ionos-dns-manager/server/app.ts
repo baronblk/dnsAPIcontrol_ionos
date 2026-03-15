@@ -201,7 +201,8 @@ export function createApp(): express.Application {
         res.status(403).json({ error: 'Invalid Origin header' })
         return
       }
-      if (originHost !== host) {
+      // Case-insensitive comparison — browsers may send mixed-case hostnames
+      if (originHost.toLowerCase() !== host.toLowerCase()) {
         // Cross-origin request — block regardless of method
         res.status(403).json({ error: 'Cross-origin requests are not allowed' })
         return

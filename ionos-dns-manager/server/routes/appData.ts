@@ -1,6 +1,5 @@
 import { Router } from 'express'
 import { requireAuth } from '../middleware/requireAuth.js'
-import fs from 'fs'
 import fsp from 'fs/promises'
 import path from 'path'
 
@@ -21,14 +20,16 @@ function sanitizeFilename(name: string): string | null {
 }
 
 // GET /app-data/:filename
-appDataRouter.get('/:filename', requireAuth, (req, res) => {
+appDataRouter.get('/:filename', requireAuth, async (req, res) => {
   const filename = sanitizeFilename(req.params.filename)
   if (!filename) {
     res.status(400).json({ error: 'Invalid filename' })
     return
   }
   const filePath = path.join(getUserDataDir(req.session.userId!), filename)
-  if (!fs.existsSync(filePath)) {
+  // Use async stat to avoid TOCTTOU race between existence check and sendFile
+  const stat = await fsp.stat(filePath).catch(() => null)
+  if (!stat) {
     // Return 200+null instead of 404 so the browser does not log a console error.
     // Zustand persist treats a null-parsed response as "no stored state" and
     // initialises the store with its default values.
@@ -54,6 +55,12 @@ appDataRouter.put('/:filename', requireAuth, async (req, res) => {
     body = JSON.stringify(req.body)
   } catch {
     res.status(400).json({ error: 'Invalid JSON body' })
+    return
+  }
+
+  // Reject payloads larger than 512 KB per file to prevent disk exhaustion
+  if (body.length > 512 * 1024) {
+    res.status(413).json({ error: 'Payload too large (max 512 KB per file)' })
     return
   }
 

@@ -47,11 +47,13 @@ export function parseIonosJson(text: string): IonosDomainRow[] | null {
     !Array.isArray((parsed as Record<string, unknown>).domainList)
   ) return null
 
+  const DOMAIN_RE = /^[a-z0-9][a-z0-9.-]{0,252}[a-z0-9]$/i
   const list = (parsed as { domainList: unknown[] }).domainList
   return list.flatMap((entry) => {
     if (typeof entry !== 'object' || entry === null) return []
     const e = entry as Record<string, unknown>
     if (typeof e.name !== 'string') return []
+    if (!DOMAIN_RE.test(e.name)) return []  // skip malformed / unsafe domain names
     return [{
       domainName: e.name,
       domainType: typeof e.type === 'string' ? e.type : '',
@@ -84,11 +86,14 @@ export function parseIonosCsv(text: string): IonosDomainRow[] | null {
 
   if (idx.domainName === -1) return null
 
+  const DOMAIN_RE = /^[a-z0-9][a-z0-9.-]{0,252}[a-z0-9]$/i
   return lines.slice(1).flatMap((line) => {
     const cols = parseRow(line)
     if (cols.length <= idx.domainName) return []
+    const domainName = cols[idx.domainName]
+    if (!DOMAIN_RE.test(domainName)) return []  // skip malformed / unsafe domain names
     return [{
-      domainName: cols[idx.domainName],
+      domainName,
       domainType: idx.domainType >= 0 ? cols[idx.domainType] : '',
       status: idx.status >= 0 ? cols[idx.status] : '',
       destination: idx.destination >= 0 ? cols[idx.destination] : '',
