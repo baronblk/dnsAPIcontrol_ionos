@@ -19,6 +19,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog'
+import { IonosImportDialog, parseIonosCsv } from './IonosImportDialog'
 
 interface DynDnsFormDialogProps {
   mode: 'create' | 'edit'
@@ -49,6 +50,7 @@ export function DynDnsFormDialog({ mode, entry, trigger }: DynDnsFormDialogProps
 
   const [domainInput, setDomainInput] = useState('')
   const csvInputRef = useRef<HTMLInputElement>(null)
+  const [ionosRows, setIonosRows] = useState<ReturnType<typeof parseIonosCsv>>(null)
 
   const addDomain = () => {
     const trimmed = domainInput.trim()
@@ -69,6 +71,16 @@ export function DynDnsFormDialog({ mode, entry, trigger }: DynDnsFormDialogProps
     const reader = new FileReader()
     reader.onload = (e) => {
       const text = e.target?.result as string
+
+      // Detect IONOS domains export format
+      const ionosParsed = parseIonosCsv(text)
+      if (ionosParsed !== null) {
+        setIonosRows(ionosParsed)
+        if (csvInputRef.current) csvInputRef.current.value = ''
+        return
+      }
+
+      // Standard CSV: comma- or newline-separated domain list
       const parsed = text
         .split(/[\r\n,]+/)
         .map((d) => d.trim().toLowerCase())
@@ -85,6 +97,19 @@ export function DynDnsFormDialog({ mode, entry, trigger }: DynDnsFormDialogProps
       if (csvInputRef.current) csvInputRef.current.value = ''
     }
     reader.readAsText(file)
+  }
+
+  const handleIonosImport = (selectedDomains: string[]) => {
+    const current = new Set(domains)
+    const added = selectedDomains.filter((d) => !current.has(d))
+    const dupes = selectedDomains.length - added.length
+    if (added.length > 0) {
+      domainsField.onChange([...domains, ...added])
+      toast.success(`${added.length} Domain${added.length !== 1 ? 's' : ''} importiert${dupes > 0 ? `, ${dupes} Duplikat${dupes !== 1 ? 'e' : ''} übersprungen` : ''}`)
+    } else {
+      toast.error('Alle gewählten Domains sind bereits vorhanden')
+    }
+    setIonosRows(null)
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -144,6 +169,14 @@ export function DynDnsFormDialog({ mode, entry, trigger }: DynDnsFormDialogProps
   return (
     <>
       <span onClick={() => setOpen(true)}>{trigger}</span>
+      {ionosRows !== null && (
+        <IonosImportDialog
+          open={true}
+          rows={ionosRows}
+          onImport={handleIonosImport}
+          onCancel={() => setIonosRows(null)}
+        />
+      )}
       <Dialog open={open} onOpenChange={handleClose}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
