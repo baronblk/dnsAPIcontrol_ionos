@@ -19,7 +19,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog'
-import { IonosImportDialog, parseIonosCsv } from './IonosImportDialog'
+import { IonosImportDialog, parseIonosCsv, parseIonosJson } from './IonosImportDialog'
 
 interface DynDnsFormDialogProps {
   mode: 'create' | 'edit'
@@ -72,8 +72,8 @@ export function DynDnsFormDialog({ mode, entry, trigger }: DynDnsFormDialogProps
     reader.onload = (e) => {
       const text = e.target?.result as string
 
-      // Detect IONOS domains export format
-      const ionosParsed = parseIonosCsv(text)
+      // Detect IONOS domains export format (JSON or CSV)
+      const ionosParsed = parseIonosJson(text) ?? parseIonosCsv(text)
       if (ionosParsed !== null) {
         setIonosRows(ionosParsed)
         if (csvInputRef.current) csvInputRef.current.value = ''
@@ -235,7 +235,7 @@ export function DynDnsFormDialog({ mode, entry, trigger }: DynDnsFormDialogProps
                   <input
                     ref={csvInputRef}
                     type="file"
-                    accept=".csv,.txt"
+                    accept=".csv,.txt,.json"
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0]

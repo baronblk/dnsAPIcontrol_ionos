@@ -33,6 +33,35 @@ function destinationLabel(destination: string, target: string): string {
   return destination
 }
 
+export function parseIonosJson(text: string): IonosDomainRow[] | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return null
+  }
+
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    !Array.isArray((parsed as Record<string, unknown>).domainList)
+  ) return null
+
+  const list = (parsed as { domainList: unknown[] }).domainList
+  return list.flatMap((entry) => {
+    if (typeof entry !== 'object' || entry === null) return []
+    const e = entry as Record<string, unknown>
+    if (typeof e.name !== 'string') return []
+    return [{
+      domainName: e.name,
+      domainType: typeof e.type === 'string' ? e.type : '',
+      status: typeof e.state === 'string' ? e.state : '',
+      destination: typeof e.destination === 'string' ? e.destination : '',
+      target: typeof e.target === 'string' ? e.target : '',
+    }]
+  })
+}
+
 export function parseIonosCsv(text: string): IonosDomainRow[] | null {
   const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0)
   if (lines.length < 2) return null

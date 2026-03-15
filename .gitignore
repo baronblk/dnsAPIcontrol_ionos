@@ -38,11 +38,3 @@ npm-debug.log*
 *.sln
 *.sw?
 
-# Claude Code internal files
-.claude/settings.local.json
-.claude/launch.json
-.claude/plans/
-.claude/todos/
-.claude/projects/
-.claude/memory/
-CLAUDE.md
