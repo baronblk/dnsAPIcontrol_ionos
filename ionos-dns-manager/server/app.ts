@@ -113,9 +113,11 @@ function createProxyHandler(pathPrefix: string, targetBase: string) {
 export function createApp(): express.Application {
   const app = express()
   const isProd = process.env.NODE_ENV === 'production'
+  // Set TRUST_PROXY=true when the app sits behind an HTTPS-terminating reverse proxy.
+  // This enables secure cookies and HSTS. Without it, the app works over plain HTTP.
+  const trustProxy = process.env.TRUST_PROXY === 'true'
 
-  // Trust first proxy when behind a reverse proxy (for correct IP in rate limiter)
-  if (isProd) app.set('trust proxy', 1)
+  if (trustProxy) app.set('trust proxy', 1)
 
   // Security headers
   app.use(
@@ -130,7 +132,8 @@ export function createApp(): express.Application {
           connectSrc: ["'self'"],
         },
       },
-      hsts: isProd ? { maxAge: 31536000, includeSubDomains: true } : false,
+      // Only send HSTS when behind an HTTPS proxy — never for plain-HTTP deployments.
+      hsts: trustProxy ? { maxAge: 31536000, includeSubDomains: true } : false,
     }),
   )
 
@@ -153,7 +156,8 @@ export function createApp(): express.Application {
       cookie: {
         httpOnly: true,
         sameSite: 'strict',
-        secure: isProd,
+        // secure cookies require HTTPS — only enable when behind an HTTPS proxy
+        secure: trustProxy,
         maxAge: 24 * 60 * 60 * 1000,
       },
     }),
