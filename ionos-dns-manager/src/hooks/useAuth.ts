@@ -42,8 +42,10 @@ export function useAuth() {
     retry: false,
   })
 
-  // Rehydrate the DynDNS store as soon as we know the user is authenticated
-  // (covers both initial page load with a live session and post-login).
+  // Rehydrate the DynDNS store once the user is confirmed authenticated.
+  // Covers both initial page load with a live session and post-login navigation.
+  // The useEffect is the single source of truth — loginMutation.onSuccess does
+  // NOT call rehydrate() separately to avoid a double-fetch.
   useEffect(() => {
     if (user) void useDynDnsStore.persist.rehydrate()
   }, [user])
@@ -51,18 +53,18 @@ export function useAuth() {
   const loginMutation = useMutation({
     mutationFn: postLogin,
     onSuccess: (data) => {
+      // Setting query data triggers the useEffect above → rehydrate() fires once.
       queryClient.setQueryData(['auth', 'me'], data)
-      // Load the DynDNS store from server now that we have an authenticated session.
-      void useDynDnsStore.persist.rehydrate()
     },
   })
 
   const logoutMutation = useMutation({
     mutationFn: postLogout,
     onSuccess: () => {
-      // Clear persisted DynDNS data from memory before wiping the query cache,
-      // so no stale entries from the previous user session remain in the store.
-      useDynDnsStore.getState().clearAll()
+      // Do NOT call clearAll() here — Zustand persist would fire a PUT to
+      // /app-data/... after the server session is already destroyed → 401.
+      // Any stale in-memory DynDNS entries are harmless: the next login
+      // triggers rehydrate() which overwrites the store with user-scoped data.
       queryClient.setQueryData(['auth', 'me'], null)
       queryClient.clear()
     },

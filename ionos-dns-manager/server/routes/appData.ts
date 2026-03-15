@@ -28,7 +28,10 @@ appDataRouter.get('/:filename', requireAuth, (req, res) => {
   }
   const filePath = path.join(getUserDataDir(req.session.userId!), filename)
   if (!fs.existsSync(filePath)) {
-    res.status(404).end()
+    // Return 200+null instead of 404 so the browser does not log a console error.
+    // Zustand persist treats a null-parsed response as "no stored state" and
+    // initialises the store with its default values.
+    res.status(200).json(null)
     return
   }
   res.setHeader('Content-Type', 'application/json')
