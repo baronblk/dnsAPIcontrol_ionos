@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Plus, Trash2, ShieldCheck, KeyRound, ShieldOff } from 'lucide-react'
+import { Plus, Trash2, ShieldCheck, KeyRound } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { useUsers, useCreateUser, useUpdateUserRole, useDeleteUser, useDisableUserTotp } from '@/hooks/useUsers'
 import { Button } from '@/components/ui/button'
