@@ -10,6 +10,7 @@ import { setupRouter } from './routes/setup.js'
 import { authRouter } from './routes/auth.js'
 import { profileRouter } from './routes/profile.js'
 import { adminRouter } from './routes/admin.js'
+import { totpRouter } from './routes/totp.js'
 import { appDataRouter } from './routes/appData.js'
 import { requireAuth } from './middleware/requireAuth.js'
 import { getUserApiKey } from './routes/profile.js'
@@ -220,6 +221,7 @@ export function createApp(): express.Application {
   app.use('/auth', authRouter)
   app.use('/profile', profileRouter)
   app.use('/admin', adminRouter)
+  app.use('/totp', totpRouter)
   app.use('/app-data', appDataRouter)
 
   // IONOS API proxy — order matters: more-specific prefixes first

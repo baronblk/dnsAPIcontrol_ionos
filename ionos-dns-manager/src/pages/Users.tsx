@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Plus, Trash2, ShieldCheck, KeyRound } from 'lucide-react'
+import { Plus, Trash2, ShieldCheck, KeyRound, ShieldOff } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
-import { useUsers, useCreateUser, useUpdateUserRole, useDeleteUser } from '@/hooks/useUsers'
+import { useUsers, useCreateUser, useUpdateUserRole, useDeleteUser, useDisableUserTotp } from '@/hooks/useUsers'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -222,6 +222,47 @@ function DeleteConfirmDialog({ username, onConfirm, onCancel, isPending }: Delet
   )
 }
 
+// ── Disable-2FA-Confirmation-Dialog ─────────────────────────────────────────
+
+interface DisableTotpDialogProps {
+  username: string | null
+  onConfirm: () => void
+  onCancel: () => void
+  isPending: boolean
+}
+
+function DisableTotpDialog({ username, onConfirm, onCancel, isPending }: DisableTotpDialogProps) {
+  return (
+    <Dialog open={username !== null} onOpenChange={(open) => { if (!open) onCancel() }}>
+      <DialogContent className="sm:max-w-sm" showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>Disable 2FA?</DialogTitle>
+          <DialogDescription>
+            This will disable two-factor authentication for{' '}
+            <strong className="text-foreground">{username}</strong>.
+            The user will be able to log in with password only.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={onCancel} disabled={isPending}>
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={onConfirm} disabled={isPending}>
+            {isPending ? (
+              <span className="flex items-center gap-2">
+                <LoadingSpinner size="sm" />
+                Disabling…
+              </span>
+            ) : (
+              'Disable 2FA'
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 // ── Main Page ────────────────────────────────────────────────────────────────
 
 export function Users() {
@@ -229,9 +270,11 @@ export function Users() {
   const { data: users, isLoading } = useUsers()
   const updateRoleMutation = useUpdateUserRole()
   const deleteMutation = useDeleteUser()
+  const disableTotpMutation = useDisableUserTotp()
 
   const [createOpen, setCreateOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; username: string } | null>(null)
+  const [disableTotpTarget, setDisableTotpTarget] = useState<{ id: number; username: string } | null>(null)
 
   // Redirect non-admins
   if (!isLoading && user?.role !== 'admin') {
@@ -248,6 +291,15 @@ export function Users() {
       await deleteMutation.mutateAsync(deleteTarget.id)
     } finally {
       setDeleteTarget(null)
+    }
+  }
+
+  const handleDisableTotpConfirm = async () => {
+    if (!disableTotpTarget) return
+    try {
+      await disableTotpMutation.mutateAsync(disableTotpTarget.id)
+    } finally {
+      setDisableTotpTarget(null)
     }
   }
 
@@ -288,6 +340,7 @@ export function Users() {
                   <TableHead className="pl-6">Username</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead>API Key</TableHead>
+                  <TableHead>2FA</TableHead>
                   <TableHead>Created</TableHead>
                   <TableHead className="w-12" />
                 </TableRow>
@@ -346,6 +399,22 @@ export function Users() {
                         )}
                       </TableCell>
 
+                      {/* 2FA status */}
+                      <TableCell>
+                        {u.totpEnabled ? (
+                          <button
+                            className="flex items-center gap-1.5 text-xs text-green-600 dark:text-green-400 hover:text-destructive transition-colors"
+                            title="2FA enabled — click to disable"
+                            onClick={() => setDisableTotpTarget({ id: u.id, username: u.username })}
+                          >
+                            <ShieldCheck className="h-3.5 w-3.5" />
+                            on
+                          </button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+
                       {/* Created date */}
                       <TableCell className="text-xs text-muted-foreground">
                         {formatDate(u.created_at)}
@@ -372,7 +441,7 @@ export function Users() {
 
                 {users?.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center py-10 text-muted-foreground text-sm">
+                    <TableCell colSpan={6} className="text-center py-10 text-muted-foreground text-sm">
                       No users found.
                     </TableCell>
                   </TableRow>
@@ -390,6 +459,13 @@ export function Users() {
         onConfirm={() => { void handleDeleteConfirm() }}
         onCancel={() => setDeleteTarget(null)}
         isPending={deleteMutation.isPending}
+      />
+
+      <DisableTotpDialog
+        username={disableTotpTarget?.username ?? null}
+        onConfirm={() => { void handleDisableTotpConfirm() }}
+        onCancel={() => setDisableTotpTarget(null)}
+        isPending={disableTotpMutation.isPending}
       />
     </div>
   )

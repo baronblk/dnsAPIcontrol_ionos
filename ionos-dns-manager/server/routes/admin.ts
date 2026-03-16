@@ -16,11 +16,12 @@ export const adminRouter = Router()
 // GET /admin/users
 adminRouter.get('/users', requireAdmin, (req, res) => {
   // Compute hasCredentials in SQL — never load the encrypted secret into JS memory
-  type UserRow = Pick<User, 'id' | 'username' | 'role' | 'ionos_api_prefix' | 'created_at' | 'updated_at'> & { has_credentials: 0 | 1 }
+  type UserRow = Pick<User, 'id' | 'username' | 'role' | 'ionos_api_prefix' | 'totp_enabled' | 'created_at' | 'updated_at'> & { has_credentials: 0 | 1 }
   const users = db
     .prepare(`
       SELECT id, username, role, ionos_api_prefix,
              CASE WHEN ionos_api_secret_enc IS NOT NULL THEN 1 ELSE 0 END AS has_credentials,
+             totp_enabled,
              created_at, updated_at
       FROM users ORDER BY id
     `)
@@ -32,6 +33,7 @@ adminRouter.get('/users', requireAdmin, (req, res) => {
     role: u.role,
     ionos_api_prefix: u.ionos_api_prefix ?? null,
     hasCredentials: u.has_credentials === 1,
+    totpEnabled: u.totp_enabled === 1,
     created_at: u.created_at,
     updated_at: u.updated_at,
   })))
@@ -112,5 +114,29 @@ adminRouter.delete('/users/:id', requireAdmin, (req, res) => {
     res.status(404).json({ error: 'User not found' })
     return
   }
+  res.json({ ok: true })
+})
+
+// DELETE /admin/users/:id/totp — admin force-disable TOTP for any user
+adminRouter.delete('/users/:id/totp', requireAdmin, (req, res) => {
+  const id = parseInt(req.params.id, 10)
+  if (isNaN(id)) {
+    res.status(400).json({ error: 'Invalid user ID' })
+    return
+  }
+
+  const result = db.prepare(`
+    UPDATE users
+    SET totp_secret_enc = NULL, totp_secret_iv = NULL, totp_secret_tag = NULL,
+        totp_enabled = 0, updated_at = unixepoch()
+    WHERE id = ?
+  `).run(id)
+
+  if (result.changes === 0) {
+    res.status(404).json({ error: 'User not found' })
+    return
+  }
+
+  db.prepare('DELETE FROM totp_used_tokens WHERE user_id = ?').run(id)
   res.json({ ok: true })
 })

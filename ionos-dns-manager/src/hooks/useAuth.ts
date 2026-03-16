@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useDynDnsStore } from '@/store/dyndnsStore'
 
@@ -9,6 +9,7 @@ export interface AuthUser {
 }
 
 export type SetupState = { setupRequired: true }
+export type TotpRequired = { totpRequired: true }
 
 async function fetchMe(): Promise<AuthUser | SetupState | null> {
   const res = await fetch('/auth/me')
@@ -18,7 +19,7 @@ async function fetchMe(): Promise<AuthUser | SetupState | null> {
   return result
 }
 
-async function postLogin(credentials: { username: string; password: string }): Promise<AuthUser> {
+async function postLogin(credentials: { username: string; password: string }): Promise<AuthUser | TotpRequired> {
   const res = await fetch('/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -27,6 +28,19 @@ async function postLogin(credentials: { username: string; password: string }): P
   if (!res.ok) {
     const body = await res.json() as { error?: string }
     throw new Error(body.error ?? 'Login failed')
+  }
+  return res.json() as Promise<AuthUser | TotpRequired>
+}
+
+async function postTotpVerify(code: string): Promise<AuthUser> {
+  const res = await fetch('/auth/totp-verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
+  })
+  if (!res.ok) {
+    const body = await res.json() as { error?: string }
+    throw new Error(body.error ?? 'Invalid code')
   }
   return res.json() as Promise<AuthUser>
 }
@@ -50,6 +64,7 @@ async function postSetup(credentials: { username: string; password: string }): P
 
 export function useAuth() {
   const queryClient = useQueryClient()
+  const [totpRequired, setTotpRequired] = useState(false)
 
   const { data, isLoading } = useQuery({
     queryKey: ['auth', 'me'],
@@ -75,11 +90,28 @@ export function useAuth() {
     if (user) void useDynDnsStore.persist.rehydrate()
   }, [user])
 
+  // Reset totpRequired when auth state is cleared (logout)
+  useEffect(() => {
+    if (data === null) setTotpRequired(false)
+  }, [data])
+
   const loginMutation = useMutation({
     mutationFn: postLogin,
-    onSuccess: (data) => {
+    onSuccess: (result) => {
+      if ('totpRequired' in result && result.totpRequired) {
+        setTotpRequired(true)
+        return
+      }
       // Setting query data triggers the useEffect above → rehydrate() fires once.
-      queryClient.setQueryData(['auth', 'me'], data)
+      queryClient.setQueryData(['auth', 'me'], result)
+    },
+  })
+
+  const totpVerifyMutation = useMutation({
+    mutationFn: postTotpVerify,
+    onSuccess: (result) => {
+      setTotpRequired(false)
+      queryClient.setQueryData(['auth', 'me'], result)
     },
   })
 
@@ -90,6 +122,7 @@ export function useAuth() {
       // /app-data/... after the server session is already destroyed → 401.
       // Any stale in-memory DynDNS entries are harmless: the next login
       // triggers rehydrate() which overwrites the store with user-scoped data.
+      setTotpRequired(false)
       queryClient.setQueryData(['auth', 'me'], null)
       queryClient.clear()
     },
@@ -111,6 +144,10 @@ export function useAuth() {
     logout: logoutMutation.mutateAsync,
     loginError: loginMutation.error?.message ?? null,
     isLoggingIn: loginMutation.isPending,
+    totpRequired,
+    verifyTotp: totpVerifyMutation.mutateAsync,
+    isTotpVerifying: totpVerifyMutation.isPending,
+    totpError: totpVerifyMutation.error?.message ?? null,
     setup: setupMutation.mutateAsync,
     isSettingUp: setupMutation.isPending,
     setupError: setupMutation.error?.message ?? null,

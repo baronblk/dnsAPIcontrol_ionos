@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { hash, verify } from '@node-rs/argon2'
 import { rateLimit } from 'express-rate-limit'
 import db from '../db/database.js'
+import { verifyTotpCode, currentTotpWindow } from '../lib/totp.js'
 import type { User } from '../types.js'
 
 const ARGON2_OPTIONS = {
@@ -16,6 +17,15 @@ const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
   message: { error: 'Too many login attempts. Please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+})
+
+// Rate limit TOTP verification (applies to both login step 2 and setup)
+const totpVerifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { error: 'Too many TOTP attempts. Please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
 })
@@ -49,6 +59,78 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
   }
 
   // Regenerate session ID to prevent session fixation attacks
+  req.session.regenerate((err) => {
+    if (err) {
+      res.status(500).json({ error: 'Session error' })
+      return
+    }
+
+    // If TOTP is enabled, enter a pending state — do not grant full session yet
+    if (user.totp_enabled === 1) {
+      req.session.totpPending = true
+      req.session.pendingUserId = user.id
+      req.session.save((saveErr) => {
+        if (saveErr) {
+          res.status(500).json({ error: 'Session save error' })
+          return
+        }
+        res.json({ totpRequired: true })
+      })
+      return
+    }
+
+    req.session.userId = user.id
+    req.session.username = user.username
+    req.session.role = user.role
+
+    req.session.save((saveErr) => {
+      if (saveErr) {
+        res.status(500).json({ error: 'Session save error' })
+        return
+      }
+      res.json({ id: user.id, username: user.username, role: user.role })
+    })
+  })
+})
+
+// POST /auth/totp-verify — second login step: verify TOTP code
+authRouter.post('/totp-verify', totpVerifyLimiter, (req, res) => {
+  const { code } = req.body as { code?: unknown }
+  if (typeof code !== 'string' || !/^\d{6}$/.test(code)) {
+    res.status(400).json({ error: 'A 6-digit code is required' })
+    return
+  }
+
+  if (!req.session.totpPending || !req.session.pendingUserId) {
+    res.status(401).json({ error: 'No pending TOTP challenge' })
+    return
+  }
+
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.session.pendingUserId) as User | undefined
+  if (!user || user.totp_enabled !== 1 || !user.totp_secret_enc || !user.totp_secret_iv || !user.totp_secret_tag) {
+    res.status(401).json({ error: 'Invalid session state' })
+    return
+  }
+
+  const delta = verifyTotpCode(
+    { enc: user.totp_secret_enc, iv: user.totp_secret_iv, tag: user.totp_secret_tag },
+    code,
+  )
+  if (delta === null) {
+    res.status(401).json({ error: 'Invalid code. Please try again.' })
+    return
+  }
+
+  // Replay protection: INSERT fails on duplicate (user_id, token, window)
+  try {
+    db.prepare('INSERT INTO totp_used_tokens (user_id, token, window) VALUES (?, ?, ?)')
+      .run(user.id, code, currentTotpWindow() + delta)
+  } catch {
+    res.status(401).json({ error: 'Code already used. Please wait for the next code.' })
+    return
+  }
+
+  // Promote the session to fully authenticated
   req.session.regenerate((err) => {
     if (err) {
       res.status(500).json({ error: 'Session error' })

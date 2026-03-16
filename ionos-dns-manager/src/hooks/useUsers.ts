@@ -7,6 +7,7 @@ export interface AdminUser {
   role: 'admin' | 'user'
   ionos_api_prefix: string | null
   hasCredentials: boolean
+  totpEnabled: boolean
   created_at: number
   updated_at: number
 }
@@ -78,6 +79,24 @@ export function useDeleteUser() {
     },
     onSuccess: () => {
       toast.success('User deleted')
+      void qc.invalidateQueries({ queryKey: ['admin', 'users'] })
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+}
+
+export function useDisableUserTotp() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/admin/users/${id}/totp`, { method: 'DELETE' })
+      if (!res.ok) {
+        const body = await res.json() as { error?: string }
+        throw new Error(body.error ?? 'Failed to disable 2FA')
+      }
+    },
+    onSuccess: () => {
+      toast.success('2FA disabled for user')
       void qc.invalidateQueries({ queryKey: ['admin', 'users'] })
     },
     onError: (err: Error) => toast.error(err.message),

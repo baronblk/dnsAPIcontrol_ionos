@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { toast } from 'sonner'
-import { KeyRound, User, ShieldCheck, Eye, EyeOff, ExternalLink } from 'lucide-react'
+import { KeyRound, User, ShieldCheck, ShieldOff, Eye, EyeOff, ExternalLink, Smartphone } from 'lucide-react'
 
 interface ProfileData {
   id: number
@@ -16,6 +16,7 @@ interface ProfileData {
   role: 'admin' | 'user'
   ionos_api_prefix: string | null
   hasSecret: boolean
+  totpEnabled: boolean
 }
 
 async function fetchProfile(): Promise<ProfileData> {
@@ -23,6 +24,8 @@ async function fetchProfile(): Promise<ProfileData> {
   if (!res.ok) throw new Error('Failed to load profile')
   return res.json() as Promise<ProfileData>
 }
+
+type TotpSetupStep = 'idle' | 'scanning' | 'confirming'
 
 export function Profile() {
   const { user } = useAuth()
@@ -36,6 +39,15 @@ export function Profile() {
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+
+  // TOTP setup state
+  const [totpSetupStep, setTotpSetupStep] = useState<TotpSetupStep>('idle')
+  const [totpQr, setTotpQr] = useState<string | null>(null)
+  const [totpManualSecret, setTotpManualSecret] = useState<string | null>(null)
+  const [totpCode, setTotpCode] = useState('')
+
+  // TOTP disable state
+  const [disablePassword, setDisablePassword] = useState('')
 
   const credentialsMutation = useMutation({
     mutationFn: async (payload: { prefix: string; secret?: string }) => {
@@ -75,6 +87,69 @@ export function Profile() {
       setCurrentPassword('')
       setNewPassword('')
       setConfirmPassword('')
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+
+  const totpSetupBeginMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/totp/setup/begin', { method: 'POST' })
+      if (!res.ok) {
+        const body = await res.json() as { error?: string }
+        throw new Error(body.error ?? 'Failed to start 2FA setup')
+      }
+      return res.json() as Promise<{ secret: string; qrDataUrl: string }>
+    },
+    onSuccess: (data) => {
+      setTotpQr(data.qrDataUrl)
+      setTotpManualSecret(data.secret)
+      setTotpSetupStep('scanning')
+    },
+    onError: (err: Error) => toast.error(err.message),
+  })
+
+  const totpSetupConfirmMutation = useMutation({
+    mutationFn: async (code: string) => {
+      const res = await fetch('/totp/setup/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      })
+      if (!res.ok) {
+        const body = await res.json() as { error?: string }
+        throw new Error(body.error ?? 'Invalid code')
+      }
+    },
+    onSuccess: () => {
+      toast.success('Two-factor authentication enabled')
+      setTotpSetupStep('idle')
+      setTotpCode('')
+      setTotpQr(null)
+      setTotpManualSecret(null)
+      void queryClient.invalidateQueries({ queryKey: ['profile'] })
+    },
+    onError: (err: Error) => {
+      toast.error(err.message)
+      setTotpCode('')
+    },
+  })
+
+  const totpDisableMutation = useMutation({
+    mutationFn: async (currentPw: string) => {
+      const res = await fetch('/totp', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword: currentPw }),
+      })
+      if (!res.ok) {
+        const body = await res.json() as { error?: string }
+        throw new Error(body.error ?? 'Failed to disable 2FA')
+      }
+    },
+    onSuccess: () => {
+      toast.success('Two-factor authentication disabled')
+      setDisablePassword('')
+      void queryClient.invalidateQueries({ queryKey: ['profile'] })
     },
     onError: (err: Error) => toast.error(err.message),
   })
@@ -207,6 +282,147 @@ export function Profile() {
               </a>
             </div>
           </form>
+        </CardContent>
+      </Card>
+
+      {/* Two-factor authentication */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Smartphone className="h-5 w-5" />
+            Two-factor authentication
+          </CardTitle>
+          <CardDescription>
+            {profile?.totpEnabled
+              ? 'Two-factor authentication is active. Each login requires a code from your authenticator app.'
+              : 'Add an extra layer of security. Once enabled, login requires a code from an authenticator app.'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {profile?.totpEnabled ? (
+            /* Disable flow */
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                totpDisableMutation.mutate(disablePassword)
+              }}
+              className="space-y-4"
+            >
+              <div className="flex items-center gap-2 p-3 rounded-md bg-muted text-sm">
+                <ShieldCheck className="h-4 w-4 text-green-500 shrink-0" />
+                <span className="text-muted-foreground">2FA is currently</span>
+                <span className="font-medium text-green-600 dark:text-green-400">enabled</span>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="disable-totp-pw">Current password</Label>
+                <Input
+                  id="disable-totp-pw"
+                  type="password"
+                  autoComplete="current-password"
+                  value={disablePassword}
+                  onChange={(e) => setDisablePassword(e.target.value)}
+                  disabled={totpDisableMutation.isPending}
+                  required
+                />
+              </div>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={totpDisableMutation.isPending}
+                className="flex items-center gap-2"
+              >
+                <ShieldOff className="h-4 w-4" />
+                {totpDisableMutation.isPending ? 'Disabling…' : 'Disable 2FA'}
+              </Button>
+            </form>
+          ) : totpSetupStep === 'idle' ? (
+            /* Enable button */
+            <Button
+              onClick={() => totpSetupBeginMutation.mutate()}
+              disabled={totpSetupBeginMutation.isPending}
+              className="flex items-center gap-2"
+            >
+              <ShieldCheck className="h-4 w-4" />
+              {totpSetupBeginMutation.isPending ? 'Generating…' : 'Enable 2FA'}
+            </Button>
+          ) : totpSetupStep === 'scanning' ? (
+            /* QR code display */
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Scan this QR code with your authenticator app (Google Authenticator, Bitwarden, Authy, etc.).
+              </p>
+              {totpQr && (
+                <div className="flex justify-center">
+                  <img
+                    src={totpQr}
+                    alt="TOTP QR code"
+                    className="rounded-md border"
+                    width={200}
+                    height={200}
+                  />
+                </div>
+              )}
+              {totpManualSecret && (
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">Or enter this key manually:</p>
+                  <code className="block text-xs font-mono break-all p-2 bg-muted rounded-md select-all">
+                    {totpManualSecret}
+                  </code>
+                </div>
+              )}
+              <Button onClick={() => setTotpSetupStep('confirming')} className="w-full">
+                Continue
+              </Button>
+            </div>
+          ) : (
+            /* Confirm code */
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                totpSetupConfirmMutation.mutate(totpCode)
+              }}
+              className="space-y-4"
+            >
+              <p className="text-sm text-muted-foreground">
+                Enter the 6-digit code from your authenticator app to confirm activation.
+              </p>
+              <div className="space-y-1.5">
+                <Label htmlFor="confirm-totp-code">Authentication code</Label>
+                <Input
+                  id="confirm-totp-code"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  autoComplete="one-time-code"
+                  autoFocus
+                  placeholder="000000"
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
+                  disabled={totpSetupConfirmMutation.isPending}
+                  required
+                  className="text-center text-xl tracking-[0.5em] font-mono"
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => { setTotpSetupStep('scanning'); setTotpCode('') }}
+                  disabled={totpSetupConfirmMutation.isPending}
+                >
+                  Back
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={totpSetupConfirmMutation.isPending || totpCode.length !== 6}
+                  className="flex-1"
+                >
+                  {totpSetupConfirmMutation.isPending ? 'Activating…' : 'Activate 2FA'}
+                </Button>
+              </div>
+            </form>
+          )}
         </CardContent>
       </Card>
 

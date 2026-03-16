@@ -38,6 +38,7 @@ profileRouter.get('/', requireAuth, (req, res) => {
     role: user.role,
     ionos_api_prefix: user.ionos_api_prefix ?? null,
     hasSecret: !!user.ionos_api_secret_enc,
+    totpEnabled: user.totp_enabled === 1,
     created_at: user.created_at,
     updated_at: user.updated_at,
   })

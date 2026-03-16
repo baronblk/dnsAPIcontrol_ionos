@@ -36,4 +36,31 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_sessions_expire ON sessions(expire);
 `)
 
+// Additive TOTP migration — safe to run on every startup
+for (const sql of [
+  `ALTER TABLE users ADD COLUMN totp_secret_enc  TEXT`,
+  `ALTER TABLE users ADD COLUMN totp_secret_iv   TEXT`,
+  `ALTER TABLE users ADD COLUMN totp_secret_tag  TEXT`,
+  `ALTER TABLE users ADD COLUMN totp_enabled     INTEGER NOT NULL DEFAULT 0`,
+]) {
+  try { db.exec(sql) } catch { /* column already exists */ }
+}
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS totp_used_tokens (
+    user_id  INTEGER NOT NULL,
+    token    TEXT NOT NULL,
+    window   INTEGER NOT NULL,
+    used_at  INTEGER NOT NULL DEFAULT (unixepoch()),
+    PRIMARY KEY (user_id, token, window)
+  );
+  CREATE INDEX IF NOT EXISTS idx_totp_used_tokens_cleanup ON totp_used_tokens(used_at);
+`)
+
+// Prune used TOTP tokens older than 120 seconds every 5 minutes
+const totpCleanup = setInterval(() => {
+  db.prepare('DELETE FROM totp_used_tokens WHERE used_at < ?').run(Math.floor(Date.now() / 1000) - 120)
+}, 5 * 60 * 1000)
+totpCleanup.unref()
+
 export default db
