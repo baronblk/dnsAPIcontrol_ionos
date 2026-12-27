@@ -19,9 +19,13 @@ FROM node:22-alpine
 
 # su-exec: lightweight helper to drop from root → app user in the entrypoint.
 # Create a non-root user that the app process will run as after the entrypoint.
-RUN apk add --no-cache su-exec \
+# npm/npx/corepack are not needed at runtime and bundle their own vulnerable deps.
+RUN apk upgrade --no-cache \
+ && apk add --no-cache su-exec \
  && addgroup -g 1001 -S app \
- && adduser -u 1001 -S app -G app
+ && adduser -u 1001 -S app -G app \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+          /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
 WORKDIR /app
 COPY --from=prod-deps /app/node_modules ./node_modules
